@@ -20,6 +20,15 @@ XWayland; folder selection requires an XDG portal and file chooser.
 The original Cheip share sheet is not available; export saves a copy to
 `~/Downloads`. This build does not provide Click packaging or confinement.
 
+### On-screen keyboard
+
+Tap an open document or the terminal to focus it and request the system
+keyboard. The editor and terminal accept committed input-method text as well
+as physical keys. This experimental integration depends on the compositor
+supporting the Wayland text-input-v3 protocol used by Slint/winit; it has not
+yet been verified with Ubuntu Touch's Maliit keyboard. The custom editor does
+not display preedit text or support input-method surrounding-text edits.
+
 The Slint theme and Material Symbols icons are adapted from
 [Cheip OS](https://github.com/cheipstudio-cmyk/cheip-os); the icon license is
 in `ui/ICONS-LICENSE.txt`. JetBrains Mono is distributed under the license in

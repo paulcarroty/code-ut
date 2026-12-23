@@ -1,0 +1,31 @@
+export component KeyboardInput inherits Rectangle {
+    callback key(string, bool, bool) -> bool;
+    callback committed(string);
+    out property <bool> focused: input.has-focus;
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    input := TextInput {
+        width: 1px;
+        height: 1px;
+        single-line: false;
+        input-method-hints: { capitalization: none, auto-correct: false, auto-complete: false };
+        key-pressed(event) => {
+            if (root.key(event.text, event.modifiers.control, event.modifiers.shift)) {
+                return accept;
+            }
+            return reject;
+        }
+        edited => {
+            if (self.text != "") {
+                root.committed(self.text);
+                self.text = "";
+            }
+        }
+    }
+}

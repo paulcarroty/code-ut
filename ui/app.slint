@@ -3,6 +3,7 @@
 // and fixes (with the user's own AI key), and a Linux terminal.
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
+import { KeyboardInput } from "keyboard-input.slint";
 import "../fonts/JetBrainsMono-Regular.ttf";
 import "../fonts/JetBrainsMono-Bold.ttf";
 
@@ -230,7 +231,7 @@ component Editor inherits Rectangle {
             moved => { hold.running = false; }
             clicked => {
                 if (hold.fired) { hold.fired = false; return; }
-                fs.focus(); CodeG.typing = true;
+                fs.focus-input();
                 CodeG.tap(floor(self.mouse-y / root.lh), round((self.mouse-x - root.gw) / root.cw), CodeG.has-sel && select-mode.on);
             }
             double-clicked => { CodeG.hold(floor(self.mouse-y / root.lh), floor((self.mouse-x - root.gw) / root.cw)); }
@@ -241,7 +242,7 @@ component Editor inherits Rectangle {
             interval: 450ms; running: false;
             triggered => {
                 self.running = false; self.fired = true; select-mode.on = true;
-                fs.focus(); CodeG.typing = true;
+                fs.focus-input();
                 CodeG.hold(floor(ta.mouse-y / root.lh), floor((ta.mouse-x - root.gw) / root.cw));
             }
         }
@@ -265,14 +266,13 @@ component Editor inherits Rectangle {
     property <bool> hs: CodeG.has-sel;
     changed hs => { if (!self.hs) { select-mode.on = false; } }
     blink := Timer { in-out property <bool> on: true; interval: 530ms; running: CodeG.typing; triggered => { self.on = !self.on; } }
-    fs := FocusScope {
-        width: 0; height: 0;
-        key-pressed(e) => {
+    fs := KeyboardInput {
+        key(text, ctrl, shift) => {
             blink.on = true;
-            if (CodeG.key(e.text, e.modifiers.control, e.modifiers.shift)) { return accept; }
-            return reject;
+            return CodeG.key(text, ctrl, shift);
         }
-        focus-changed-event => { CodeG.typing = self.has-focus; }
+        committed(text) => { blink.on = true; CodeG.key(text, false, false); }
+        changed focused => { CodeG.typing = self.focused; }
     }
     if !CodeG.has-doc: VerticalLayout {
         alignment: center; spacing: 12px; padding: 32px;
@@ -313,7 +313,7 @@ component Terminal inherits Rectangle {
     property <int> rows: max(6, floor((root.height - 52px) / root.lh));
     changed cols => { CodeG.term-size(root.cols, root.rows); }
     changed rows => { CodeG.term-size(root.cols, root.rows); }
-    init => { CodeG.term-size(root.cols, root.rows); if (!CodeG.demo) { tfs.focus(); } }
+    init => { CodeG.term-size(root.cols, root.rows); if (!CodeG.demo) { tfs.focus-input(); } }
     Rectangle {
         x: 6px; y: 4px; width: parent.width - 12px; height: parent.height - 52px; clip: true;
         for r[ri] in CodeG.term: Rectangle {
@@ -328,12 +328,12 @@ component Terminal inherits Rectangle {
             x: CodeG.term-cx * root.cw; y: CodeG.term-cy * root.lh; width: root.cw; height: root.lh;
             background: #e6e6e6a0;
         }
-        TouchArea { clicked => { tfs.focus(); } }
+        TouchArea { clicked => { tfs.focus-input(); } }
     }
-    tfs := FocusScope {
-        width: 0; height: 0;
-        key-pressed(e) => { CodeG.term-key(e.text); return accept; }
-        focus-changed-event => { CodeG.typing = self.has-focus; }
+    tfs := KeyboardInput {
+        key(text, ctrl, shift) => { CodeG.term-key(text); return true; }
+        committed(text) => { CodeG.term-key(text); }
+        changed focused => { CodeG.typing = self.focused; }
     }
     Rectangle {
         y: parent.height - 48px; height: 48px; background: #1a1d22;
@@ -350,7 +350,7 @@ component Terminal inherits Rectangle {
                             if (k == "Ctrl") { CodeG.term-ctrl = !CodeG.term-ctrl; }
                             else if (k == "Paste") { CodeG.term-paste(); }
                             else { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k); }
-                            tfs.focus();
+                            tfs.focus-input();
                         }
                     }
                 }

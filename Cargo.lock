@@ -616,6 +616,7 @@ name = "code-ut"
 version = "0.1.0"
 dependencies = [
  "arboard",
+ "i-slint-core",
  "libc",
  "rfd",
  "serde_json",
