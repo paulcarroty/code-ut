@@ -179,12 +179,25 @@ fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(
     method: &str,
     body: &B,
 ) -> zbus::Result<()> {
-    connection.call_method(None::<&str>, SERVER_PATH, Some(SERVER_IFACE), method, body)?;
+    connection
+        .call_method(None::<&str>, SERVER_PATH, Some(SERVER_IFACE), method, body)
+        .map_err(|error| {
+            eprintln!("Maliit: {method} failed: {error}");
+            error
+        })?;
+    eprintln!("Maliit: {method} succeeded");
     Ok(())
 }
 
 fn set_focus(connection: &Connection, focused: bool, secret: bool) -> zbus::Result<()> {
     if focused {
+        call(
+            connection,
+            "registerAttributeExtension",
+            &(0_i32, String::new()),
+        )?;
+        call(connection, "setRedirectKeys", &(false))?;
+        call(connection, "setDetectableAutoRepeat", &(false))?;
         eprintln!("Maliit: requesting keyboard");
         call(connection, "activateContext", &())?;
     }
@@ -195,6 +208,13 @@ fn set_focus(connection: &Connection, focused: bool, secret: bool) -> zbus::Resu
     state.insert("predictionEnabled", Value::from(false));
     state.insert("autocapitalizationEnabled", Value::from(false));
     state.insert("toolbarId", Value::from(0_i32));
+    state.insert("surroundingText", Value::from(""));
+    state.insert("cursorPosition", Value::from(0_i32));
+    state.insert("anchorPosition", Value::from(0_i32));
+    state.insert("hasSelection", Value::from(false));
+    state.insert("enterKeyType", Value::from(1_i32));
+    state.insert("maliit-inputmethod-hints", Value::from(0_i32));
+    state.insert("winId", Value::from(0_u64));
     call(connection, "updateWidgetInformation", &(state, true))?;
     call(
         connection,

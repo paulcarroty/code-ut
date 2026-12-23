@@ -11,6 +11,21 @@ impl Server {
     fn activate(&self) {
         self.0.lock().unwrap().push("activate".into());
     }
+    #[zbus(name = "registerAttributeExtension")]
+    fn register_attribute_extension(&self, id: i32, file_name: String) {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("attribute:{id}:{file_name}"));
+    }
+    #[zbus(name = "setRedirectKeys")]
+    fn set_redirect_keys(&self, enabled: bool) {
+        self.0.lock().unwrap().push(format!("redirect:{enabled}"));
+    }
+    #[zbus(name = "setDetectableAutoRepeat")]
+    fn set_detectable_auto_repeat(&self, enabled: bool) {
+        self.0.lock().unwrap().push(format!("repeat:{enabled}"));
+    }
     #[zbus(name = "updateWidgetInformation")]
     fn update(&self, state: HashMap<String, OwnedValue>, _changed: bool) {
         let focus = bool::try_from(state.get("focusState").unwrap()).unwrap();
@@ -101,6 +116,9 @@ fn focus_requests_use_maliit_peer_protocol() {
     assert_eq!(
         &*events.lock().unwrap(),
         &[
+            "attribute:0:",
+            "redirect:false",
+            "repeat:false",
             "activate",
             "true:true:false",
             "show",
