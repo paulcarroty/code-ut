@@ -67,7 +67,10 @@ fn main() -> Result<(), slint::PlatformError> {
         .unwrap_or_else(|_| panic!("editor host was already initialized"));
     ui::wire(&window);
     if std::env::var_os("CODE_UT_MALIIT_DBUS").is_some() {
+        eprintln!("Maliit: direct D-Bus bridge enabled");
         maliit::install(&window);
+    } else {
+        eprintln!("Maliit: direct D-Bus bridge disabled");
     }
     window.global::<CodeG>().invoke_opened();
     let result = window.run();

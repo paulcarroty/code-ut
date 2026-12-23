@@ -153,18 +153,25 @@ impl InputContext {
 }
 
 fn connect(window: Weak<Win>, generation: Arc<AtomicU64>) -> zbus::Result<Connection> {
+    eprintln!("Maliit: opening session D-Bus");
     let session = Connection::session()?;
-    let address: String = Proxy::new(
+    let proxy = Proxy::new(
         &session,
         "org.maliit.server",
         "/org/maliit/server/address",
         "org.maliit.Server.Address",
-    )?
-    .get_property("address")?;
-    Builder::address(address.as_str())?
+    )?;
+    let address: String = proxy.get_property("address").map_err(|error| {
+        eprintln!("Maliit: could not read org.maliit.Server.Address.address: {error}");
+        error
+    })?;
+    eprintln!("Maliit: peer address obtained");
+    let connection = Builder::address(address.as_str())?
         .p2p()
         .serve_at(CLIENT_PATH, InputContext { window, generation })?
-        .build()
+        .build()?;
+    eprintln!("Maliit: peer connection established");
+    Ok(connection)
 }
 
 fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(
@@ -178,6 +185,7 @@ fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(
 
 fn set_focus(connection: &Connection, focused: bool, secret: bool) -> zbus::Result<()> {
     if focused {
+        eprintln!("Maliit: requesting keyboard");
         call(connection, "activateContext", &())?;
     }
     let mut state = HashMap::new();
