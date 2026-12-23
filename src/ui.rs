@@ -20,10 +20,8 @@ pub struct Host {
     pub tr: fn(&str) -> String,
     /// a folder chosen by the user (None: cancelled)
     pub pick_folder: fn(&Win, Box<dyn FnOnce(Option<String>)>),
-    pub copy: fn(&str),
+    pub copy: fn(&str) -> bool,
     pub paste: fn() -> Option<String>,
-    /// the system's Share sheet: title, text
-    pub share: fn(&Win, &str, &str),
     pub net_ok: fn() -> bool,
 }
 
@@ -398,10 +396,7 @@ fn key(ui: &Win, k: &str, ctrl: bool, shift: bool) -> bool {
             }
             "x" => {
                 let t = d.selected_text();
-                if let Some(h) = HOST.get() {
-                    (h.copy)(&t);
-                }
-                changed = d.delete_selection();
+                changed = HOST.get().is_some_and(|h| (h.copy)(&t)) && d.delete_selection();
             }
             "v" => match HOST.get().and_then(|h| (h.paste)()) {
                 Some(t) => d.insert(&t),
@@ -919,14 +914,11 @@ pub fn wire(ui: &Win) {
             let Some(o) = s.docs.get(s.at) else { return };
             (o.doc.path.clone(), o.doc.text())
         };
-        // a copy in Downloads, and the text to share
         let dl = home().join("Downloads");
-        let _ = std::fs::create_dir_all(&dl);
-        let _ = std::fs::write(dl.join(file_name(&path)), &text);
-        if let Some(h) = HOST.get() {
-            (h.share)(&ui, &file_name(&path), &text);
+        match std::fs::create_dir_all(&dl).and_then(|_| std::fs::write(dl.join(file_name(&path)), &text)) {
+            Ok(()) => toast(&ui, &tr("A copy is in Downloads")),
+            Err(error) => toast(&ui, &format!("{}: {error}", tr("Export failed"))),
         }
-        toast(&ui, &tr("A copy is in Downloads"));
     });
     let w = ui.as_weak();
     g.on_check(move || {

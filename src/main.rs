@@ -1,0 +1,72 @@
+use slint::ComponentHandle;
+
+mod ai;
+mod buffer;
+mod lint;
+mod syntax;
+mod term;
+mod ui;
+
+slint::include_modules!();
+
+type Win = CodeWindow;
+
+thread_local! {
+    static CLIPBOARD: std::cell::RefCell<Option<arboard::Clipboard>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_clipboard<T>(
+    f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>,
+) -> Result<T, arboard::Error> {
+    CLIPBOARD.with(|clipboard| {
+        let mut clipboard = clipboard.borrow_mut();
+        if clipboard.is_none() {
+            *clipboard = Some(arboard::Clipboard::new()?);
+        }
+        f(clipboard.as_mut().expect("clipboard initialized above"))
+    })
+}
+
+fn copy(text: &str) -> bool {
+    match with_clipboard(|clipboard| clipboard.set_text(text)) {
+        Ok(()) => true,
+        Err(error) => {
+            eprintln!("Clipboard copy failed: {error}");
+            false
+        }
+    }
+}
+
+fn paste() -> Option<String> {
+    match with_clipboard(|clipboard| clipboard.get_text()) {
+        Ok(text) => Some(text),
+        Err(error) => {
+            eprintln!("Clipboard paste failed: {error}");
+            None
+        }
+    }
+}
+
+fn main() -> Result<(), slint::PlatformError> {
+    let window = Win::new()?;
+    ui::HOST
+        .set(ui::Host {
+            tr: str::to_owned,
+            pick_folder: |_, answer| {
+                answer(
+                    rfd::FileDialog::new()
+                        .pick_folder()
+                        .map(|path| path.to_string_lossy().into_owned()),
+                );
+            },
+            copy,
+            paste,
+            net_ok: || true,
+        })
+        .unwrap_or_else(|_| panic!("editor host was already initialized"));
+    ui::wire(&window);
+    window.global::<CodeG>().invoke_opened();
+    let result = window.run();
+    ui::stop();
+    result
+}
