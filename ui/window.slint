@@ -1,0 +1,9 @@
+import { CodeApp, CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart } from "app.slint";
+export { CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart }
+
+export component CodeWindow inherits Window {
+    title: "Code";
+    preferred-width: 360px;
+    preferred-height: 640px;
+    CodeApp { width: parent.width; height: parent.height; }
+}
