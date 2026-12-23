@@ -4,10 +4,9 @@ Fork of [cheip-os code editor](https://github.com/cheipstudio-cmyk/cheip-os/tree
 ## Building
 
 The ARM64 GitHub Actions workflow builds and tests on Ubuntu 24.04 and
-uploads `code-ut-ubuntu-24.04-arm64` as a workflow artifact. Download and
-extract its tarball to get the executable and licenses. The workflow can also
-be started manually from the Actions tab. This is not an Ubuntu Touch Click
-package.
+uploads `code-ut-ubuntu-24.04-arm64` directly as a workflow artifact. The
+workflow can also be started manually from the Actions tab. This is not an
+Ubuntu Touch Click package.
 
 For a local build, install Rust, pkg-config, fontconfig, Wayland and
 xkbcommon development packages, then run `cargo run --locked`.

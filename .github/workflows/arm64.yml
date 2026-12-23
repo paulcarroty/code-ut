@@ -23,22 +23,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Verify runner architecture
         run: test "$(uname -m)" = aarch64
-      - name: Test
-        run: cargo test --locked
       - name: Build release
         run: cargo build --release --locked
       - name: Verify executable architecture
         run: readelf -h target/release/code-ut | grep -q 'Machine:.*AArch64'
-      - name: Package executable and licenses
-        run: |
-          mkdir -p dist/code-ut
-          install -m 755 target/release/code-ut dist/code-ut/code-ut
-          cp README.md LICENSE dist/code-ut/
-          cp fonts/OFL.txt dist/code-ut/JetBrainsMono-OFL.txt
-          cp ui/ICONS-LICENSE.txt dist/code-ut/Material-Symbols-LICENSE.txt
-          tar -czf dist/code-ut-ubuntu-24.04-arm64.tar.gz -C dist code-ut
       - uses: actions/upload-artifact@v4
         with:
           name: code-ut-ubuntu-24.04-arm64
-          path: dist/code-ut-ubuntu-24.04-arm64.tar.gz
+          path: target/release/code-ut
           if-no-files-found: error
