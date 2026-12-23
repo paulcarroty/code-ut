@@ -13,7 +13,10 @@ use super::lint::{self, Diag};
 use super::syntax::{self, Lang};
 use super::term::{self, Term};
 use super::Win;
-use crate::{CodeAiPart, CodeFile, CodeG, CodeLine, CodeProblem, CodeSel, CodeSpan, CodeTab, TermRow, TermSpan};
+use crate::{
+    CodeAiPart, CodeFile, CodeG, CodeLine, CodeProblem, CodeSel, CodeSpan, CodeTab, TermRow,
+    TermSpan,
+};
 
 /// What the system gives the app
 pub struct Host {
@@ -28,7 +31,9 @@ pub struct Host {
 pub static HOST: std::sync::OnceLock<Host> = std::sync::OnceLock::new();
 
 fn tr(s: &str) -> String {
-    HOST.get().map(|h| (h.tr)(s)).unwrap_or_else(|| s.to_string())
+    HOST.get()
+        .map(|h| (h.tr)(s))
+        .unwrap_or_else(|| s.to_string())
 }
 
 struct Open {
@@ -69,7 +74,9 @@ fn st() -> Rc<RefCell<St>> {
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
 fn settings_path() -> PathBuf {
@@ -82,14 +89,18 @@ fn toast(ui: &Win, t: &str) {
     let w = ui.as_weak();
     let t = t.to_string();
     TOAST.with(|tm| {
-        tm.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(2600), move || {
-            if let Some(ui) = w.upgrade() {
-                let g = ui.global::<CodeG>();
-                if g.get_toast() == t.as_str() {
-                    g.set_toast("".into());
+        tm.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_millis(2600),
+            move || {
+                if let Some(ui) = w.upgrade() {
+                    let g = ui.global::<CodeG>();
+                    if g.get_toast() == t.as_str() {
+                        g.set_toast("".into());
+                    }
                 }
-            }
-        })
+            },
+        )
     });
 }
 
@@ -97,14 +108,21 @@ fn toast(ui: &Win, t: &str) {
 
 fn spans_of(text: &str, lang: Lang, state: &mut u8) -> Vec<CodeSpan> {
     let runs = syntax::line(text, lang, state);
-    let c: Vec<char> = text.chars().map(|x| if x == '\t' { ' ' } else { x }).collect();
+    let c: Vec<char> = text
+        .chars()
+        .map(|x| if x == '\t' { ' ' } else { x })
+        .collect();
     let mut out = Vec::new();
     let mut at = 0;
     let mut put = |a: usize, b: usize, k: i32, out: &mut Vec<CodeSpan>| {
         if b > a {
             let t: String = c[a..b].iter().collect();
             if k != 0 || !t.trim().is_empty() {
-                out.push(CodeSpan { c: a as i32, t: t.into(), k });
+                out.push(CodeSpan {
+                    c: a as i32,
+                    t: t.into(),
+                    k,
+                });
             }
         }
     };
@@ -138,12 +156,29 @@ fn push_view(ui: &Win, s: &St) {
     }
     let mut v = Vec::with_capacity(b - a);
     for i in a..b {
-        let diag = o.diags.iter().filter(|x| x.line == i).map(|x| if x.error { 2 } else { 1 }).max().unwrap_or(0);
-        v.push(CodeLine { n: i as i32, spans: ModelRc::new(VecModel::from(spans_of(&d.lines[i], o.lang, &mut state))), diag });
+        let diag = o
+            .diags
+            .iter()
+            .filter(|x| x.line == i)
+            .map(|x| if x.error { 2 } else { 1 })
+            .max()
+            .unwrap_or(0);
+        v.push(CodeLine {
+            n: i as i32,
+            spans: ModelRc::new(VecModel::from(spans_of(&d.lines[i], o.lang, &mut state))),
+            diag,
+        });
     }
     g.set_lines(ModelRc::new(VecModel::from(v)));
     g.set_total(d.lines.len() as i32);
-    g.set_longest(d.lines.iter().map(|l| chars(l)).max().unwrap_or(10).min(2000) as i32);
+    g.set_longest(
+        d.lines
+            .iter()
+            .map(|l| chars(l))
+            .max()
+            .unwrap_or(10)
+            .min(2000) as i32,
+    );
     g.set_has_doc(true);
     push_cursor(ui, s);
 }
@@ -160,7 +195,11 @@ fn push_cursor(ui: &Win, s: &St) {
         for l in a.line..=b.line {
             let c0 = if l == a.line { a.col as i32 } else { 0 };
             let c1 = if l == b.line { b.col as i32 } else { -1 };
-            sel.push(CodeSel { n: l as i32, c0, c1 });
+            sel.push(CodeSel {
+                n: l as i32,
+                c0,
+                c1,
+            });
         }
     }
     g.set_has_sel(!sel.is_empty());
@@ -169,7 +208,16 @@ fn push_cursor(ui: &Win, s: &St) {
 
 fn push_tabs(ui: &Win, s: &St) {
     let g = ui.global::<CodeG>();
-    let tabs: Vec<CodeTab> = s.docs.iter().enumerate().map(|(i, o)| CodeTab { name: file_name(&o.doc.path).into(), dirty: o.doc.dirty, on: i == s.at }).collect();
+    let tabs: Vec<CodeTab> = s
+        .docs
+        .iter()
+        .enumerate()
+        .map(|(i, o)| CodeTab {
+            name: file_name(&o.doc.path).into(),
+            dirty: o.doc.dirty,
+            on: i == s.at,
+        })
+        .collect();
     g.set_tabs(ModelRc::new(VecModel::from(tabs)));
     match s.docs.get(s.at) {
         Some(o) => {
@@ -186,11 +234,29 @@ fn push_tabs(ui: &Win, s: &St) {
 
 fn push_problems(ui: &Win, s: &St) {
     let g = ui.global::<CodeG>();
-    let diags = s.docs.get(s.at).map(|o| o.diags.clone()).unwrap_or_default();
+    let diags = s
+        .docs
+        .get(s.at)
+        .map(|o| o.diags.clone())
+        .unwrap_or_default();
     g.set_errors(diags.iter().filter(|d| d.error).count() as i32);
     g.set_warnings(diags.iter().filter(|d| !d.error).count() as i32);
-    g.set_checked_by(s.docs.get(s.at).map(|o| o.checked_by.clone()).unwrap_or_default().into());
-    let v: Vec<CodeProblem> = diags.iter().map(|d| CodeProblem { line: d.line as i32, col: d.col as i32, msg: d.msg.clone().into(), error: d.error }).collect();
+    g.set_checked_by(
+        s.docs
+            .get(s.at)
+            .map(|o| o.checked_by.clone())
+            .unwrap_or_default()
+            .into(),
+    );
+    let v: Vec<CodeProblem> = diags
+        .iter()
+        .map(|d| CodeProblem {
+            line: d.line as i32,
+            col: d.col as i32,
+            msg: d.msg.clone().into(),
+            error: d.error,
+        })
+        .collect();
     g.set_problems(ModelRc::new(VecModel::from(v)));
 }
 
@@ -204,7 +270,10 @@ fn reveal(ui: &Win, s: &St) {
 }
 
 fn file_name(p: &str) -> String {
-    Path::new(p).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string())
+    Path::new(p)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| p.to_string())
 }
 
 // ---------------- files ----------------
@@ -212,18 +281,27 @@ fn file_name(p: &str) -> String {
 fn push_files(ui: &Win, s: &St) {
     let mut out = Vec::new();
     fn walk(dir: &Path, depth: i32, s: &St, out: &mut Vec<CodeFile>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         let mut items: Vec<(bool, String, PathBuf)> = rd
             .flatten()
             .filter_map(|e| {
                 let name = e.file_name().to_string_lossy().to_string();
-                if name.starts_with('.') || name == "target" || name == "node_modules" || name == "__pycache__" {
+                if name.starts_with('.')
+                    || name == "target"
+                    || name == "node_modules"
+                    || name == "__pycache__"
+                {
                     return None;
                 }
                 Some((e.path().is_dir(), name, e.path()))
             })
             .collect();
-        items.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+        items.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then(a.1.to_lowercase().cmp(&b.1.to_lowercase()))
+        });
         for (is_dir, name, path) in items {
             if out.len() > 1500 {
                 return;
@@ -231,7 +309,13 @@ fn push_files(ui: &Win, s: &St) {
             let open = is_dir && s.expanded.contains(&path);
             let p = path.to_string_lossy().to_string();
             let shown = !is_dir && s.docs.iter().any(|o| o.doc.path == p);
-            out.push(CodeFile { name: name.into(), path: p.into(), dir: is_dir, depth, open: open || shown });
+            out.push(CodeFile {
+                name: name.into(),
+                path: p.into(),
+                dir: is_dir,
+                depth,
+                open: open || shown,
+            });
             if open {
                 walk(&path, depth + 1, s, out);
             }
@@ -263,7 +347,12 @@ fn open_file(ui: &Win, path: &str) {
         let lang = syntax::lang_of(path);
         let doc = Doc::new(path, &text);
         let diags = lint::brackets(&doc.lines, lang);
-        s.docs.push(Open { doc, lang, diags, checked_by: String::new() });
+        s.docs.push(Open {
+            doc,
+            lang,
+            diags,
+            checked_by: String::new(),
+        });
         s.at = s.docs.len() - 1;
     }
     s.view = (0, 60);
@@ -274,7 +363,9 @@ fn open_file(ui: &Win, path: &str) {
 }
 
 fn save_doc(ui: &Win, s: &mut St) -> bool {
-    let Some(o) = s.docs.get_mut(s.at) else { return false };
+    let Some(o) = s.docs.get_mut(s.at) else {
+        return false;
+    };
     let mut text = o.doc.text();
     if !text.ends_with('\n') {
         text.push('\n');
@@ -329,22 +420,31 @@ fn check_tools(ui: &Win, path: &str, lang: Lang, full: bool) {
 fn lint_soon(ui: &Win) {
     let w = ui.as_weak();
     LINT.with(|t| {
-        t.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(900), move || {
-            let Some(ui) = w.upgrade() else { return };
-            let sw = st();
-            let mut s = sw.borrow_mut();
-            let at = s.at;
-            if let Some(o) = s.docs.get_mut(at) {
-                let tools: Vec<Diag> = o.diags.iter().filter(|d| !d.msg.starts_with('\'')).cloned().collect();
-                let mut all = lint::brackets(&o.doc.lines, o.lang);
-                // the tools' messages stay until the next save, on lines that still exist
-                all.extend(tools.into_iter().filter(|d| d.line < o.doc.lines.len()));
-                all.sort_by_key(|x| (x.line, x.col));
-                o.diags = all;
-            }
-            push_problems(&ui, &s);
-            push_view(&ui, &s);
-        })
+        t.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_millis(900),
+            move || {
+                let Some(ui) = w.upgrade() else { return };
+                let sw = st();
+                let mut s = sw.borrow_mut();
+                let at = s.at;
+                if let Some(o) = s.docs.get_mut(at) {
+                    let tools: Vec<Diag> = o
+                        .diags
+                        .iter()
+                        .filter(|d| !d.msg.starts_with('\''))
+                        .cloned()
+                        .collect();
+                    let mut all = lint::brackets(&o.doc.lines, o.lang);
+                    // the tools' messages stay until the next save, on lines that still exist
+                    all.extend(tools.into_iter().filter(|d| d.line < o.doc.lines.len()));
+                    all.sort_by_key(|x| (x.line, x.col));
+                    o.diags = all;
+                }
+                push_problems(&ui, &s);
+                push_view(&ui, &s);
+            },
+        )
     });
 }
 
@@ -374,7 +474,9 @@ fn key(ui: &Win, k: &str, ctrl: bool, shift: bool) -> bool {
         return true;
     }
     let at = s.at;
-    let Some(o) = s.docs.get_mut(at) else { return false };
+    let Some(o) = s.docs.get_mut(at) else {
+        return false;
+    };
     let lang = o.lang;
     let d = &mut o.doc;
     let mut changed = true;
@@ -406,7 +508,13 @@ fn key(ui: &Win, k: &str, ctrl: bool, shift: bool) -> bool {
             "d" => {
                 let l = d.lines[d.cur.line].clone();
                 let line = d.cur.line;
-                d.place(Pos { line, col: d.line_len(line) }, false);
+                d.place(
+                    Pos {
+                        line,
+                        col: d.line_len(line),
+                    },
+                    false,
+                );
                 d.insert(&format!("\n{l}"));
             }
             _ => return false,
@@ -460,7 +568,10 @@ fn key(ui: &Win, k: &str, ctrl: bool, shift: bool) -> bool {
             d.anchor = None;
             changed = false;
         }
-        t if t.chars().all(|c| !c.is_control() || c == '\n') && !t.is_empty() && !t.chars().any(|c| ('\u{f700}'..='\u{f8ff}').contains(&c)) => {
+        t if t.chars().all(|c| !c.is_control() || c == '\n')
+            && !t.is_empty()
+            && !t.chars().any(|c| ('\u{f700}'..='\u{f8ff}').contains(&c)) =>
+        {
             if chars(t) == 1 {
                 d.type_char(t);
             } else {
@@ -552,7 +663,11 @@ fn push_term(ui: &Win, s: &St) {
             let mut spans: Vec<TermSpan> = Vec::new();
             let mut i = 0;
             // the last cell that is not a plain blank
-            let end = r.iter().rposition(|c| c.ch != ' ' || c.bg != term::BG).map(|x| x + 1).unwrap_or(0);
+            let end = r
+                .iter()
+                .rposition(|c| c.ch != ' ' || c.bg != term::BG)
+                .map(|x| x + 1)
+                .unwrap_or(0);
             while i < end {
                 let c = r[i];
                 let mut j = i;
@@ -562,11 +677,23 @@ fn push_term(ui: &Win, s: &St) {
                     j += 1;
                 }
                 if !(text.trim().is_empty() && c.bg == term::BG) {
-                    spans.push(TermSpan { x: i as i32, t: text.into(), fg: col(c.fg), bg: if c.bg == term::BG { slint::Color::from_argb_u8(0, 0, 0, 0) } else { col(c.bg) }, bold: c.bold });
+                    spans.push(TermSpan {
+                        x: i as i32,
+                        t: text.into(),
+                        fg: col(c.fg),
+                        bg: if c.bg == term::BG {
+                            slint::Color::from_argb_u8(0, 0, 0, 0)
+                        } else {
+                            col(c.bg)
+                        },
+                        bold: c.bold,
+                    });
                 }
                 i = j;
             }
-            TermRow { spans: ModelRc::new(VecModel::from(spans)) }
+            TermRow {
+                spans: ModelRc::new(VecModel::from(spans)),
+            }
         })
         .collect();
     let g = ui.global::<CodeG>();
@@ -578,26 +705,32 @@ fn push_term(ui: &Win, s: &St) {
 
 fn term_start(ui: &Win, s: &mut St, cols: usize, rows: usize) {
     let dir = s.root.to_string_lossy().to_string();
-    match Term::start(&dir, cols, rows, || TERM_NEW.store(true, std::sync::atomic::Ordering::Relaxed)) {
+    match Term::start(&dir, cols, rows, || {
+        TERM_NEW.store(true, std::sync::atomic::Ordering::Relaxed)
+    }) {
         Ok(t) => {
             s.term = Some(t);
             // the screen is drawn at most 30 times a second, only when it changed
             let w = ui.as_weak();
             TERM_TICK.with(|tm| {
-                tm.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(33), move || {
-                    if !TERM_NEW.swap(false, std::sync::atomic::Ordering::Relaxed) {
-                        return;
-                    }
-                    let Some(ui) = w.upgrade() else { return };
-                    let sw = st();
-                    let mut s = sw.borrow_mut();
-                    if s.term.as_ref().is_some_and(|t| !t.alive()) {
-                        s.term = None;
-                        ui.global::<CodeG>().set_term(ModelRc::default());
-                        return;
-                    }
-                    push_term(&ui, &s);
-                })
+                tm.start(
+                    slint::TimerMode::Repeated,
+                    std::time::Duration::from_millis(33),
+                    move || {
+                        if !TERM_NEW.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                            return;
+                        }
+                        let Some(ui) = w.upgrade() else { return };
+                        let sw = st();
+                        let mut s = sw.borrow_mut();
+                        if s.term.as_ref().is_some_and(|t| !t.alive()) {
+                            s.term = None;
+                            ui.global::<CodeG>().set_term(ModelRc::default());
+                            return;
+                        }
+                        push_term(&ui, &s);
+                    },
+                )
             });
         }
         Err(e) => toast(ui, &format!("{}: {e}", tr("The terminal could not start"))),
@@ -608,7 +741,10 @@ fn term_start(ui: &Win, s: &mut St, cols: usize, rows: usize) {
 
 fn load_settings(ui: &Win) {
     let g = ui.global::<CodeG>();
-    let v: serde_json::Value = std::fs::read_to_string(settings_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let v: serde_json::Value = std::fs::read_to_string(settings_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
     let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
     g.set_ai_endpoint(s("endpoint").into());
     g.set_ai_model(s("model").into());
@@ -652,7 +788,10 @@ fn ask_ai(ui: &Win, mode: i32) {
         return toast(ui, &tr("Add your API key first"));
     }
     if HOST.get().is_some_and(|h| !(h.net_ok)()) {
-        return toast(ui, &tr("Code is not allowed to use the network (Settings, Apps)"));
+        return toast(
+            ui,
+            &tr("Code is not allowed to use the network (Settings, Apps)"),
+        );
     }
     let (file, lang, code, sel, problems) = {
         let s = st();
@@ -662,10 +801,26 @@ fn ask_ai(ui: &Win, mode: i32) {
             if mode != 0 {
                 return toast(ui, &tr("Open a file first"));
             }
-            return run_ai(ui, mode, "You are the coding assistant of the Code editor on Cheip OS, a Linux phone.".into(), g.get_ai_question().to_string());
+            return run_ai(
+                ui,
+                mode,
+                "You are the coding assistant of the Code editor on Cheip OS, a Linux phone."
+                    .into(),
+                g.get_ai_question().to_string(),
+            );
         };
-        let probs: Vec<String> = o.diags.iter().map(|d| format!("line {}: {}", d.line + 1, d.msg)).collect();
-        (file_name(&o.doc.path), syntax::lang_name(o.lang).to_string(), o.doc.text(), o.doc.selected_text(), probs.join("\n"))
+        let probs: Vec<String> = o
+            .diags
+            .iter()
+            .map(|d| format!("line {}: {}", d.line + 1, d.msg))
+            .collect();
+        (
+            file_name(&o.doc.path),
+            syntax::lang_name(o.lang).to_string(),
+            o.doc.text(),
+            o.doc.selected_text(),
+            probs.join("\n"),
+        )
     };
     let code: String = code.chars().take(60_000).collect();
     let task = match mode {
@@ -677,15 +832,27 @@ fn ask_ai(ui: &Win, mode: i32) {
     };
     let q = format!(
         "File: {file} ({lang})\n\n```\n{code}\n```\n{}{}\n\n{task}",
-        if sel.is_empty() { String::new() } else { format!("\nSelected:\n```\n{sel}\n```\n") },
-        if problems.is_empty() { String::new() } else { format!("\nProblems found:\n{problems}\n") }
+        if sel.is_empty() {
+            String::new()
+        } else {
+            format!("\nSelected:\n```\n{sel}\n```\n")
+        },
+        if problems.is_empty() {
+            String::new()
+        } else {
+            format!("\nProblems found:\n{problems}\n")
+        }
     );
     run_ai(ui, mode, "You are the coding assistant of the Code editor on Cheip OS, a Linux phone. Be brief and exact. Put code in fenced blocks.".into(), q);
 }
 
 fn run_ai(ui: &Win, mode: i32, system: String, q: String) {
     let g = ui.global::<CodeG>();
-    let a = Ai { endpoint: g.get_ai_endpoint().to_string(), key: g.get_ai_key().to_string(), model: g.get_ai_model().to_string() };
+    let a = Ai {
+        endpoint: g.get_ai_endpoint().to_string(),
+        key: g.get_ai_key().to_string(),
+        model: g.get_ai_model().to_string(),
+    };
     g.set_ai_busy(true);
     g.set_ai_has_code(false);
     g.set_panel(4);
@@ -703,7 +870,10 @@ fn run_ai(ui: &Win, mode: i32, system: String, q: String) {
                     set_answer(&g, &t);
                     st().borrow_mut().answer = t;
                 }
-                Err(e) => set_answer(&g, &format!("{}\n\n{e}", tr("The assistant did not answer."))),
+                Err(e) => set_answer(
+                    &g,
+                    &format!("{}\n\n{e}", tr("The assistant did not answer.")),
+                ),
             }
         });
     });
@@ -744,13 +914,43 @@ pub fn wire(ui: &Win) {
         }
     });
     let w = ui.as_weak();
+    g.on_soft_key(move |k| {
+        let Some(ui) = w.upgrade() else { return };
+        let g = ui.global::<CodeG>();
+        if g.get_naming() > 0 {
+            let mut name = g.get_name_text().to_string();
+            if k == "⌫" {
+                name.pop();
+            } else if k == " " {
+                name.push(' ');
+            } else {
+                name.push_str(&k);
+            }
+            g.set_name_text(name.into());
+            return;
+        }
+        if g.get_panel() == 2 {
+            let term_key = if k == "⌫" { "\u{8}" } else { k.as_str() };
+            ui.global::<CodeG>().invoke_term_key(term_key.into());
+            return;
+        }
+        let text = if k == "⌫" { "\u{8}" } else { k.as_str() };
+        let _ = key(&ui, text, false, false);
+    });
+    let w = ui.as_weak();
     g.on_tap(move |line, col, extend| {
         let Some(ui) = w.upgrade() else { return };
         let sw = st();
         let mut s = sw.borrow_mut();
         let at = s.at;
         if let Some(o) = s.docs.get_mut(at) {
-            o.doc.place(Pos { line: line.max(0) as usize, col: col.max(0) as usize }, extend);
+            o.doc.place(
+                Pos {
+                    line: line.max(0) as usize,
+                    col: col.max(0) as usize,
+                },
+                extend,
+            );
         }
         push_cursor(&ui, &s);
     });
@@ -761,7 +961,10 @@ pub fn wire(ui: &Win) {
         let mut s = sw.borrow_mut();
         let at = s.at;
         if let Some(o) = s.docs.get_mut(at) {
-            o.doc.select_word(Pos { line: line.max(0) as usize, col: col.max(0) as usize });
+            o.doc.select_word(Pos {
+                line: line.max(0) as usize,
+                col: col.max(0) as usize,
+            });
         }
         push_cursor(&ui, &s);
     });
@@ -796,7 +999,9 @@ pub fn wire(ui: &Win) {
         let Some(ui) = w.upgrade() else { return };
         let sw = st();
         let mut s = sw.borrow_mut();
-        let Some(o) = s.docs.get(i as usize) else { return };
+        let Some(o) = s.docs.get(i as usize) else {
+            return;
+        };
         if o.doc.dirty {
             ui.global::<CodeG>().set_ask_close(i);
             return;
@@ -825,17 +1030,22 @@ pub fn wire(ui: &Win) {
         let Some(ui) = w.upgrade() else { return };
         let Some(h) = HOST.get() else { return };
         let w2 = ui.as_weak();
-        (h.pick_folder)(&ui, Box::new(move |dir| {
-            let (Some(ui), Some(dir)) = (w2.upgrade(), dir) else { return };
-            {
-                let sw = st();
-                let mut s = sw.borrow_mut();
-                s.root = PathBuf::from(dir);
-                s.expanded.clear();
-                push_files(&ui, &s);
-            }
-            save_settings(&ui);
-        }));
+        (h.pick_folder)(
+            &ui,
+            Box::new(move |dir| {
+                let (Some(ui), Some(dir)) = (w2.upgrade(), dir) else {
+                    return;
+                };
+                {
+                    let sw = st();
+                    let mut s = sw.borrow_mut();
+                    s.root = PathBuf::from(dir);
+                    s.expanded.clear();
+                    push_files(&ui, &s);
+                }
+                save_settings(&ui);
+            }),
+        );
     });
     let w = ui.as_weak();
     g.on_new_name(move || {
@@ -850,7 +1060,12 @@ pub fn wire(ui: &Win) {
         let sw = st();
         let mut s = sw.borrow_mut();
         // next to the open file, or in the folder
-        let base = s.docs.get(s.at).and_then(|o| Path::new(&o.doc.path).parent().map(|p| p.to_path_buf())).filter(|_| mode >= 3).unwrap_or_else(|| s.root.clone());
+        let base = s
+            .docs
+            .get(s.at)
+            .and_then(|o| Path::new(&o.doc.path).parent().map(|p| p.to_path_buf()))
+            .filter(|_| mode >= 3)
+            .unwrap_or_else(|| s.root.clone());
         let path = base.join(&name);
         match mode {
             1 => {
@@ -915,7 +1130,9 @@ pub fn wire(ui: &Win) {
             (o.doc.path.clone(), o.doc.text())
         };
         let dl = home().join("Downloads");
-        match std::fs::create_dir_all(&dl).and_then(|_| std::fs::write(dl.join(file_name(&path)), &text)) {
+        match std::fs::create_dir_all(&dl)
+            .and_then(|_| std::fs::write(dl.join(file_name(&path)), &text))
+        {
             Ok(()) => toast(&ui, &tr("A copy is in Downloads")),
             Err(error) => toast(&ui, &format!("{}: {error}", tr("Export failed"))),
         }
@@ -942,7 +1159,13 @@ pub fn wire(ui: &Win) {
         let mut s = sw.borrow_mut();
         let at = s.at;
         if let Some(o) = s.docs.get_mut(at) {
-            o.doc.place(Pos { line: line.max(0) as usize, col: col.max(0) as usize }, false);
+            o.doc.place(
+                Pos {
+                    line: line.max(0) as usize,
+                    col: col.max(0) as usize,
+                },
+                false,
+            );
         }
         push_cursor(&ui, &s);
         reveal(&ui, &s);
@@ -964,10 +1187,22 @@ pub fn wire(ui: &Win) {
             return;
         }
         let cur = o.doc.selection().map(|(a, _)| a).unwrap_or(o.doc.cur);
-        let i = if fwd { hits.iter().position(|p| *p > cur).unwrap_or(0) } else { hits.iter().rposition(|p| *p < cur).unwrap_or(hits.len() - 1) };
+        let i = if fwd {
+            hits.iter().position(|p| *p > cur).unwrap_or(0)
+        } else {
+            hits.iter()
+                .rposition(|p| *p < cur)
+                .unwrap_or(hits.len() - 1)
+        };
         let p = hits[i];
         o.doc.place(p, false);
-        o.doc.place(Pos { col: p.col + chars(&what), ..p }, true);
+        o.doc.place(
+            Pos {
+                col: p.col + chars(&what),
+                ..p
+            },
+            true,
+        );
         g.set_find_count(format!("{}/{}", i + 1, hits.len()).into());
         s.hits = hits;
         push_cursor(&ui, &s);
@@ -978,7 +1213,11 @@ pub fn wire(ui: &Win) {
     g.on_replace(move |all| {
         let Some(ui) = w.upgrade() else { return };
         let g = ui.global::<CodeG>();
-        let (what, with, case) = (g.get_find_text().to_string(), g.get_replace_text().to_string(), g.get_find_case());
+        let (what, with, case) = (
+            g.get_find_text().to_string(),
+            g.get_replace_text().to_string(),
+            g.get_find_case(),
+        );
         let n = {
             let sw = st();
             let mut s = sw.borrow_mut();
@@ -1006,7 +1245,9 @@ pub fn wire(ui: &Win) {
         let Some(ui) = w.upgrade() else { return };
         let sw = st();
         let mut s = sw.borrow_mut();
-        let Some(code) = ai::code_blocks(&s.answer).into_iter().next() else { return };
+        let Some(code) = ai::code_blocks(&s.answer).into_iter().next() else {
+            return;
+        };
         let (mode, at) = (s.ai_mode, s.at);
         let Some(o) = s.docs.get_mut(at) else { return };
         // a fix of the whole file replaces the whole file
@@ -1021,7 +1262,10 @@ pub fn wire(ui: &Win) {
     let w = ui.as_weak();
     g.on_ai_save(move || {
         let Some(ui) = w.upgrade() else { return };
-        let code = ai::code_blocks(&st().borrow().answer).into_iter().next().unwrap_or_default();
+        let code = ai::code_blocks(&st().borrow().answer)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
         let root = st().borrow().root.clone();
         let mut n = 1;
         let path = loop {
@@ -1108,7 +1352,10 @@ pub fn demo(ui: &Win, mode: &str) {
         root.join("Cargo.toml"),
         "[package]\nname = \"weather-bot\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nureq = { version = \"2\", features = [\"json\"] }\nserde_json = \"1\"\n",
     );
-    let _ = std::fs::write(root.join("README.md"), "# Weather bot\n\nTells the weather of a city, every morning.\n");
+    let _ = std::fs::write(
+        root.join("README.md"),
+        "# Weather bot\n\nTells the weather of a city, every morning.\n",
+    );
     let _ = std::fs::write(root.join("deploy.sh"), "#!/bin/sh\n# build and copy to the phone\ncargo build --release\nscp target/release/weather-bot user@172.16.42.1:\n");
     let _ = std::fs::write(
         &main,
@@ -1132,7 +1379,12 @@ pub fn demo(ui: &Win, mode: &str) {
             o.doc.place(Pos { line: 18, col: 20 }, false);
             o.checked_by = "cargo".into();
             o.diags.clear();
-            o.diags.push(Diag { line: 18, col: 39, msg: "error: expected one of `,`, `.`, `?`, `]`, or an operator, found `;`".into(), error: true });
+            o.diags.push(Diag {
+                line: 18,
+                col: 39,
+                msg: "error: expected one of `,`, `.`, `?`, `]`, or an operator, found `;`".into(),
+                error: true,
+            });
             o.diags.sort_by_key(|d| (d.line, d.col));
         }
         push_problems(ui, &s);
@@ -1201,7 +1453,11 @@ fn show_screen(ui: &Win, screen: &std::sync::Arc<std::sync::Mutex<term::Screen>>
         .map(|r| {
             let mut spans = Vec::new();
             let mut i = 0;
-            let end = r.iter().rposition(|c| c.ch != ' ').map(|x| x + 1).unwrap_or(0);
+            let end = r
+                .iter()
+                .rposition(|c| c.ch != ' ')
+                .map(|x| x + 1)
+                .unwrap_or(0);
             while i < end {
                 let c = r[i];
                 let mut j = i;
@@ -1210,10 +1466,18 @@ fn show_screen(ui: &Win, screen: &std::sync::Arc<std::sync::Mutex<term::Screen>>
                     t.push(r[j].ch);
                     j += 1;
                 }
-                spans.push(TermSpan { x: i as i32, t: t.into(), fg: col(c.fg), bg: slint::Color::from_argb_u8(0, 0, 0, 0), bold: c.bold });
+                spans.push(TermSpan {
+                    x: i as i32,
+                    t: t.into(),
+                    fg: col(c.fg),
+                    bg: slint::Color::from_argb_u8(0, 0, 0, 0),
+                    bold: c.bold,
+                });
                 i = j;
             }
-            TermRow { spans: ModelRc::new(VecModel::from(spans)) }
+            TermRow {
+                spans: ModelRc::new(VecModel::from(spans)),
+            }
         })
         .collect();
     let g = ui.global::<CodeG>();

@@ -115,6 +115,7 @@ export global CodeG {
     callback term-size(int, int);
     callback term-paste();
     callback font(int);
+    callback soft-key(string);
 }
 
 // colours of the code, on the theme's surface
@@ -295,11 +296,13 @@ component CodeKeys inherits Rectangle {
         viewport-width: kr.preferred-width + 16px;
         kr := HorizontalLayout {
             x: 8px; spacing: 4px; padding-top: 4px; padding-bottom: 4px;
-            for k in ["⇥", "←", "↑", "↓", "→", "{", "}", "(", ")", "[", "]", ";", ":", "=", "\"", "'", "<", ">", "/", "\\", "|", "&", "!", "_", "-", "+", "*", "#", "$", "`", "⤺", "⤻", "//"]: Rectangle {
+            for k in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", " ", "⇥", "←", "↑", "↓", "→", "⌫", "{", "}", "(", ")", "[", "]", ";", ":", "=", "\"", "'", "<", ">", "/", "\\", "|", "&", "!", "_", "-", "+", "*", "#", "$", "`", "⤺", "⤻", "//"]: Rectangle {
                 width: max(36px, kt.preferred-width + 18px); border-radius: 10px;
                 background: ka.pressed ? Theme.container-highest : Theme.container-high;
                 kt := Text { text: k; color: Theme.on-surface; font-family: "JetBrains Mono"; font-size: 16px; }
-                ka := TouchArea { clicked => { CodeG.edit(k); } }
+                ka := TouchArea { clicked => {
+                    if (k == "⇥" || k == "←" || k == "↑" || k == "↓" || k == "→" || k == "⤺" || k == "⤻" || k == "//") { CodeG.edit(k); } else { CodeG.soft-key(k); }
+                } }
             }
         }
     }
@@ -343,7 +346,7 @@ component Terminal inherits Rectangle {
             viewport-width: tk.preferred-width + 12px;
             tk := HorizontalLayout {
                 x: 6px; spacing: 4px; padding-top: 6px; padding-bottom: 6px;
-                for k in ["Esc", "Tab", "Ctrl", "↑", "↓", "←", "→", "|", "~", "/", "-", "Paste"]: Rectangle {
+                for k in ["Esc", "Tab", "Ctrl", "↑", "↓", "←", "→", "⌫", "|", "~", "/", "-", " ", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "Paste"]: Rectangle {
                     width: max(40px, kl.preferred-width + 18px); border-radius: 10px;
                     background: (k == "Ctrl" && CodeG.term-ctrl) ? Theme.primary : kp.pressed ? #3a3f47 : #262a31;
                     kl := Text { text: k; color: (k == "Ctrl" && CodeG.term-ctrl) ? Theme.on-primary : #e6e6e6; font-family: "JetBrains Mono"; font-size: 13px; }
@@ -351,7 +354,9 @@ component Terminal inherits Rectangle {
                         clicked => {
                             if (k == "Ctrl") { CodeG.term-ctrl = !CodeG.term-ctrl; }
                             else if (k == "Paste") { CodeG.term-paste(); }
-                            else { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k); }
+                            else if (k == "⌫" || k == " ") { CodeG.soft-key(k); }
+                            else if (k == "Esc" || k == "Tab" || k == "↑" || k == "↓" || k == "←" || k == "→" || k == "|" || k == "~" || k == "/" || k == "-") { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k); }
+                            else { CodeG.soft-key(k); }
                             tfs.focus-input();
                         }
                     }
@@ -579,11 +584,24 @@ export component CodeApp inherits Rectangle {
         background: #00000080;
         TouchArea { clicked => { CodeG.naming = 0; } }
         Rectangle {
-            width: min(parent.width - 40px, 420px); x: (parent.width - self.width) / 2; y: parent.height * 0.25; height: 170px; border-radius: 24px; background: Theme.container-high;
+            width: min(parent.width - 40px, 420px); x: (parent.width - self.width) / 2; y: parent.height * 0.18; height: 230px; border-radius: 24px; background: Theme.container-high;
             TouchArea { }
             Text { x: 20px; y: 18px; text: CodeG.naming == 1 ? @tr("New file") : CodeG.naming == 2 ? @tr("New folder") : CodeG.naming == 3 ? @tr("Rename") : @tr("Save as"); color: Theme.on-surface; font-family: Theme.display; font-size: 20px; }
             Field { x: 16px; y: 56px; width: parent.width - 32px; hint: "main.rs"; mono: true; text <=> CodeG.name-text; accepted => { CodeG.new-name(); } }
-            HorizontalLayout { x: parent.width - self.preferred-width - 16px; y: 116px; height: 40px; spacing: 8px;
+            Flickable {
+                x: 8px; y: 112px; width: parent.width - 16px; height: 56px;
+                viewport-width: name-keys.preferred-width + 16px;
+                name-keys := HorizontalLayout {
+                    x: 8px; spacing: 4px;
+                    for k in ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9","_", "-",".","/","⌫"]: Rectangle {
+                        width: max(36px, nk.preferred-width + 18px); height: 44px; border-radius: 10px;
+                        background: nkp.pressed ? Theme.container-highest : Theme.container;
+                        nk := Text { text: k; color: Theme.on-surface; font-family: "JetBrains Mono"; font-size: 15px; }
+                        nkp := TouchArea { clicked => { CodeG.soft-key(k); } }
+                    }
+                }
+            }
+            HorizontalLayout { x: parent.width - self.preferred-width - 16px; y: 176px; height: 40px; spacing: 8px;
                 Chip { label: @tr("Cancel"); clicked => { CodeG.naming = 0; } }
                 Chip { label: @tr("OK"); solid: true; clicked => { CodeG.new-name(); } }
             }
