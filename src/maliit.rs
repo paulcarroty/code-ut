@@ -196,8 +196,6 @@ fn set_focus(connection: &Connection, focused: bool, secret: bool) -> zbus::Resu
             "registerAttributeExtension",
             &(0_i32, String::new()),
         )?;
-        call(connection, "setRedirectKeys", &(false))?;
-        call(connection, "setDetectableAutoRepeat", &(false))?;
         eprintln!("Maliit: requesting keyboard");
         call(connection, "activateContext", &())?;
     }

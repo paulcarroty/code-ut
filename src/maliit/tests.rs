@@ -117,8 +117,6 @@ fn focus_requests_use_maliit_peer_protocol() {
         &*events.lock().unwrap(),
         &[
             "attribute:0:",
-            "redirect:false",
-            "repeat:false",
             "activate",
             "true:true:false",
             "show",
