@@ -3,6 +3,7 @@ use slint::ComponentHandle;
 mod ai;
 mod buffer;
 mod lint;
+mod maliit;
 mod syntax;
 mod term;
 mod ui;
@@ -65,6 +66,9 @@ fn main() -> Result<(), slint::PlatformError> {
         })
         .unwrap_or_else(|_| panic!("editor host was already initialized"));
     ui::wire(&window);
+    if std::env::var_os("CODE_UT_MALIIT_DBUS").is_some() {
+        maliit::install(&window);
+    }
     window.global::<CodeG>().invoke_opened();
     let result = window.run();
     ui::stop();

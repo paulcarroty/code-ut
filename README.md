@@ -23,11 +23,19 @@ The original Cheip share sheet is not available; export saves a copy to
 ### On-screen keyboard
 
 Tap an open document or the terminal to focus it and request the system
-keyboard. The editor and terminal accept committed input-method text as well
-as physical keys. This experimental integration depends on the compositor
-supporting the Wayland text-input-v3 protocol used by Slint/winit; it has not
-yet been verified with Ubuntu Touch's Maliit keyboard. The custom editor does
-not display preedit text or support input-method surrounding-text edits.
+keyboard. On systems with Wayland text-input-v3, Slint handles the input
+method. Ubuntu Touch devices that do not advertise that protocol can try the
+experimental Maliit D-Bus bridge:
+
+```sh
+CODE_UT_MALIIT_DBUS=1 WINIT_UNIX_BACKEND=wayland ./code-ut
+```
+
+The bridge requires the session's running Maliit service. It has not yet been
+verified on a device and must not be enabled alongside another input-method
+bridge. Predictive input is disabled, including for password fields. The
+custom editor and terminal do not display preedit text or support
+input-method surrounding-text edits.
 
 The Slint theme and Material Symbols icons are adapted from
 [Cheip OS](https://github.com/cheipstudio-cmyk/cheip-os); the icon license is

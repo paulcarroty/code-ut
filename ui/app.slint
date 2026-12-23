@@ -89,6 +89,7 @@ export global CodeG {
     in-out property <string> name-text;
 
     callback opened();
+    callback input-focus(bool, bool);
     callback key(string, bool, bool) -> bool;
     callback tap(int, int, bool);
     callback hold(int, int);
@@ -165,6 +166,7 @@ component Field inherits Rectangle {
         text <=> root.text; input-type: root.secret ? InputType.password : InputType.text;
         color: Theme.on-surface; font-family: root.mono ? "JetBrains Mono" : Theme.body; font-size: 15px;
         accepted => { root.accepted(); }
+        changed has-focus => { CodeG.input-focus(self.has-focus, root.secret); }
     }
 }
 
@@ -272,7 +274,7 @@ component Editor inherits Rectangle {
             return CodeG.key(text, ctrl, shift);
         }
         committed(text) => { blink.on = true; CodeG.key(text, false, false); }
-        changed focused => { CodeG.typing = self.focused; }
+        changed focused => { CodeG.typing = self.focused; CodeG.input-focus(self.focused, false); }
     }
     if !CodeG.has-doc: VerticalLayout {
         alignment: center; spacing: 12px; padding: 32px;
@@ -333,7 +335,7 @@ component Terminal inherits Rectangle {
     tfs := KeyboardInput {
         key(text, ctrl, shift) => { CodeG.term-key(text); return true; }
         committed(text) => { CodeG.term-key(text); }
-        changed focused => { CodeG.typing = self.focused; }
+        changed focused => { CodeG.typing = self.focused; CodeG.input-focus(self.focused, false); }
     }
     Rectangle {
         y: parent.height - 48px; height: 48px; background: #1a1d22;
