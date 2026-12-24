@@ -9,7 +9,6 @@ build = "build.rs"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 i-slint-core = "=1.19.1"
 libc = "0.2"
-maliit = "=0.2.0"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 serde = "1"
 serde_json = "1"

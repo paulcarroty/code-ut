@@ -39,8 +39,17 @@ fn copy(text: &str) -> bool {
 }
 
 fn paste() -> Option<String> {
-    match with_clipboard(|clipboard| clipboard.get_text()) {
-        Ok(text) => Some(text),
+    let text = i_slint_core::context::with_existing_context(|context| {
+        context
+            .platform()
+            .clipboard_text(i_slint_core::platform::Clipboard::DefaultClipboard)
+    });
+    match text {
+        Ok(Some(text)) => Some(text),
+        Ok(None) => {
+            eprintln!("Clipboard paste failed: no text available");
+            None
+        }
         Err(error) => {
             eprintln!("Clipboard paste failed: {error}");
             None
@@ -76,4 +85,33 @@ fn main() -> Result<(), slint::PlatformError> {
     let result = window.run();
     ui::stop();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::platform::{Platform, PlatformError, WindowAdapter};
+    use std::rc::Rc;
+
+    struct ClipboardPlatform;
+
+    impl Platform for ClipboardPlatform {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+            Ok(MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer))
+        }
+
+        fn clipboard_text(&self, clipboard: i_slint_core::platform::Clipboard) -> Option<String> {
+            match clipboard {
+                i_slint_core::platform::Clipboard::DefaultClipboard => Some("paste test".into()),
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn paste_reads_slint_clipboard() {
+        let _context = i_slint_core::SlintContext::new(Box::new(ClipboardPlatform));
+        assert_eq!(paste().as_deref(), Some("paste test"));
+    }
 }

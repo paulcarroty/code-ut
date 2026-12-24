@@ -1323,9 +1323,15 @@ pub fn wire(ui: &Win) {
     });
     let w = ui.as_weak();
     g.on_term_paste(move || {
-        let _ = w.upgrade();
+        let Some(ui) = w.upgrade() else { return };
         if let Some(t) = HOST.get().and_then(|h| (h.paste)()) {
-            if let Some(term) = st().borrow_mut().term.as_mut() {
+            let sw = st();
+            let mut s = sw.borrow_mut();
+            if s.term.is_none() {
+                let (cols, rows) = s.term_size;
+                term_start(&ui, &mut s, cols.max(40), rows.max(12));
+            }
+            if let Some(term) = s.term.as_mut() {
                 term.write(t.as_bytes());
             }
         }
