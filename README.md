@@ -39,6 +39,12 @@ yet been verified on Ubuntu Touch. Predictive input is disabled; the custom
 editor and terminal do not support surrounding-text replacement or display
 preedit text.
 
+For an independent protocol probe, close Code UT and run
+`bash scripts/diagnose-maliit.sh --mode gtk`. Observe whether the keyboard
+appears; successful D-Bus calls do not prove it is visible. The `code` mode
+uses the app's current widget properties. The probe needs system Python GIO
+bindings and does not print typed or clipboard text.
+
 The Slint theme and Material Symbols icons are adapted from
 [Cheip OS](https://github.com/cheipstudio-cmyk/cheip-os); the icon license is
 in `ui/ICONS-LICENSE.txt`. JetBrains Mono is distributed under the license in
