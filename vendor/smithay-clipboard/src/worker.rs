@@ -26,10 +26,9 @@ pub fn spawn(
 }
 
 /// Clipboard worker thread command.
-#[derive(Eq, PartialEq)]
 pub enum Command {
     /// Store data to a clipboard.
-    Store(String),
+    Store(String, Sender<()>),
     /// Store data to a primary selection.
     StorePrimary(String),
     /// Load data from a clipboard.
@@ -60,15 +59,20 @@ fn worker_impl(
         None => return,
     };
 
+    let sync_connection = connection.clone();
     loop_handle
-        .insert_source(rx_chan, |event, _, state| {
+        .insert_source(rx_chan, move |event, _, state| {
             if let channel::Event::Msg(event) = event {
                 match event {
                     Command::StorePrimary(contents) => {
                         state.store_selection(SelectionTarget::Primary, contents);
                     },
-                    Command::Store(contents) => {
-                        state.store_selection(SelectionTarget::Clipboard, contents);
+                    Command::Store(contents, done) => {
+                        if state.store_selection(SelectionTarget::Clipboard, contents).is_some() {
+                            state.sync_selection(&sync_connection, done);
+                        } else {
+                            let _ = done.send(());
+                        }
                     },
                     Command::Load if state.data_device_manager_state.is_some() => {
                         if let Err(err) = state.load_selection(SelectionTarget::Clipboard) {

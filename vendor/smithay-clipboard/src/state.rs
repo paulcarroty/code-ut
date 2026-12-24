@@ -23,6 +23,7 @@ use sctk::{
 
 use sctk::reexports::calloop::{LoopHandle, PostAction};
 use sctk::reexports::client::globals::GlobalList;
+use sctk::reexports::client::protocol::wl_callback::{Event as CallbackEvent, WlCallback};
 use sctk::reexports::client::protocol::wl_data_device::WlDataDevice;
 use sctk::reexports::client::protocol::wl_data_device_manager::DndAction;
 use sctk::reexports::client::protocol::wl_data_source::WlDataSource;
@@ -64,6 +65,10 @@ pub struct State {
 }
 
 impl State {
+    pub fn sync_selection(&self, connection: &Connection, done: Sender<()>) {
+        connection.display().sync(&self.queue_handle, done);
+    }
+
     #[must_use]
     pub fn new(
         globals: &GlobalList,
@@ -269,6 +274,19 @@ impl State {
                 }
             }
         });
+    }
+}
+
+impl Dispatch<WlCallback, Sender<()>, State> for State {
+    fn event(
+        _: &mut State,
+        _: &WlCallback,
+        _: CallbackEvent,
+        done: &Sender<()>,
+        _: &Connection,
+        _: &QueueHandle<State>,
+    ) {
+        let _ = done.send(());
     }
 }
 

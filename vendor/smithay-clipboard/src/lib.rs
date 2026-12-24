@@ -65,8 +65,12 @@ impl Clipboard {
     ///
     /// Stores to a clipboard on a last observed seat.
     pub fn store<T: Into<String>>(&self, text: T) {
-        let request = worker::Command::Store(text.into());
-        let _ = self.request_sender.send(request);
+        // Wait for the compositor's sync before a caller reads the selection back.
+        let (done, received) = mpsc::channel();
+        let request = worker::Command::Store(text.into(), done);
+        if self.request_sender.send(request).is_ok() {
+            let _ = received.recv();
+        }
     }
 
     /// Load primary clipboard data.

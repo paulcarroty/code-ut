@@ -42,8 +42,8 @@ shortcuts still need device verification. Predictive input is disabled; the cust
 editor and terminal do not support surrounding-text replacement or display
 preedit text.
 
-The vendored `smithay-clipboard` 0.7.3 includes a focused-seat and touch-serial
-fix for Wayland clipboard access on touch-only devices. Its MIT license is in
+The vendored `smithay-clipboard` 0.7.3 includes focused-seat, touch-serial and
+copy synchronization fixes. Its MIT license is in
 `vendor/smithay-clipboard/LICENSE`.
 
 For an independent protocol probe, close Code UT and run
