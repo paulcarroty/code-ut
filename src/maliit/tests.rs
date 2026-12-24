@@ -5,6 +5,33 @@ use zbus::zvariant::OwnedValue;
 
 struct Server(Arc<Mutex<Vec<String>>>);
 
+#[test]
+fn modified_empty_text_keys_keep_shortcuts_and_event_kind() {
+    for (key, expected) in [(0x41, "a"), (0x43, "c"), (0x56, "v"), (0x58, "x")] {
+        for kind in [6, 7] {
+            let event = translate_key(kind, key, 0x06000000, String::new(), true, 0).unwrap();
+            assert_eq!(event.key_event.text.as_str(), expected);
+            assert!(event.key_event.modifiers.control);
+            assert!(event.key_event.modifiers.shift);
+            assert!(event.key_event.repeat);
+            assert_eq!(
+                event.event_type,
+                if kind == 6 {
+                    KeyEventType::KeyPressed
+                } else {
+                    KeyEventType::KeyReleased
+                }
+            );
+        }
+    }
+    assert!(translate_key(6, 0x56, 0x04000000, String::new(), false, 1).is_none());
+    assert!(translate_key(6, 0x56, 0, String::new(), false, 0).is_none());
+    assert!(translate_key(6, 0x01000020, 0x04000000, String::new(), false, 0).is_none());
+    assert!(translate_key(8, 0x56, 0x04000000, String::new(), false, 0).is_none());
+    let ordinary = translate_key(6, 0x41, 0, "ä".into(), false, 0).unwrap();
+    assert_eq!(ordinary.key_event.text.as_str(), "ä");
+}
+
 #[zbus::interface(name = "com.meego.inputmethod.uiserver1")]
 impl Server {
     #[zbus(name = "activateContext")]

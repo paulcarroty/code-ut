@@ -19,3 +19,6 @@ zbus = { version = "=5.19.0", features = ["p2p"] }
 
 [build-dependencies]
 slint-build = "=1.19.1"
+
+[patch.crates-io]
+smithay-clipboard = { path = "vendor/smithay-clipboard" }

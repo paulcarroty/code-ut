@@ -931,7 +931,7 @@ pub fn wire(ui: &Win) {
         }
         if g.get_panel() == 2 {
             let term_key = if k == "⌫" { "\u{8}" } else { k.as_str() };
-            ui.global::<CodeG>().invoke_term_key(term_key.into());
+            ui.global::<CodeG>().invoke_term_key(term_key.into(), false);
             return;
         }
         let text = if k == "⌫" { "\u{8}" } else { k.as_str() };
@@ -1304,11 +1304,11 @@ pub fn wire(ui: &Win) {
         TERM_NEW.store(true, std::sync::atomic::Ordering::Relaxed);
     });
     let w = ui.as_weak();
-    g.on_term_key(move |k| {
+    g.on_term_key(move |k, key_ctrl| {
         let Some(ui) = w.upgrade() else { return };
         let g = ui.global::<CodeG>();
-        let ctrl = g.get_term_ctrl();
-        if ctrl {
+        let ctrl = key_ctrl || g.get_term_ctrl();
+        if g.get_term_ctrl() {
             g.set_term_ctrl(false);
         }
         let sw = st();

@@ -111,7 +111,7 @@ export global CodeG {
     callback ai-apply();
     callback ai-save();
     callback edit(string);
-    callback term-key(string);
+    callback term-key(string, bool);
     callback term-size(int, int);
     callback term-paste();
     callback font(int);
@@ -337,8 +337,12 @@ component Terminal inherits Rectangle {
         TouchArea { clicked => { if (tfs.focused) { CodeG.input-focus(true, false); } tfs.focus-input(); } }
     }
     tfs := KeyboardInput {
-        key(text, ctrl, shift) => { CodeG.term-key(text); return true; }
-        committed(text) => { CodeG.term-key(text); }
+        key(text, ctrl, shift) => {
+            if (ctrl && (text == "v" || text == "V")) { CodeG.term-paste(); }
+            else { CodeG.term-key(text, ctrl); }
+            return true;
+        }
+        committed(text) => { CodeG.term-key(text, false); }
         changed focused => { CodeG.typing = self.focused; CodeG.input-focus(self.focused, false); }
     }
     Rectangle {
@@ -356,7 +360,7 @@ component Terminal inherits Rectangle {
                             if (k == "Ctrl") { CodeG.term-ctrl = !CodeG.term-ctrl; }
                             else if (k == "Paste") { CodeG.term-paste(); }
                             else if (k == "⌫" || k == " ") { CodeG.soft-key(k); }
-                            else if (k == "Esc" || k == "Tab" || k == "↑" || k == "↓" || k == "←" || k == "→" || k == "|" || k == "~" || k == "/" || k == "-") { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k); }
+                            else if (k == "Esc" || k == "Tab" || k == "↑" || k == "↓" || k == "←" || k == "→" || k == "|" || k == "~" || k == "/" || k == "-") { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k, false); }
                             else { CodeG.soft-key(k); }
                             tfs.focus-input();
                         }

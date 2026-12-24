@@ -7,12 +7,62 @@ use std::sync::{mpsc, Arc};
 use zbus::blocking::{connection::Builder, Connection, Proxy};
 use zbus::zvariant::Value;
 
+mod dispatch;
 #[cfg(test)]
 mod tests;
 
 const CLIENT_PATH: &str = "/com/meego/inputmethod/inputcontext";
 const SERVER_PATH: &str = "/com/meego/inputmethod/uiserver1";
 const SERVER_IFACE: &str = "com.meego.inputmethod.uiserver1";
+
+fn translate_key(
+    kind: i32,
+    key: i32,
+    modifiers: i32,
+    text: String,
+    repeat: bool,
+    request: u8,
+) -> Option<InternalKeyEvent> {
+    if request == 1 || (kind != 6 && kind != 7) {
+        return None;
+    }
+    let text = match key {
+        0x01000000 => "\u{1b}".to_owned(),
+        0x01000001 => "\t".to_owned(),
+        0x01000003 => "\u{8}".to_owned(),
+        0x01000004 | 0x01000005 => "\n".to_owned(),
+        0x01000007 => "\u{7f}".to_owned(),
+        0x01000010 => "\u{f729}".to_owned(),
+        0x01000011 => "\u{f72b}".to_owned(),
+        0x01000012 => "\u{f702}".to_owned(),
+        0x01000013 => "\u{f700}".to_owned(),
+        0x01000014 => "\u{f703}".to_owned(),
+        0x01000015 => "\u{f701}".to_owned(),
+        // Qt sends an empty text for modified key sequences such as Ctrl+V.
+        0x41..=0x5a if text.is_empty() && modifiers & 0x04000000 != 0 => {
+            (key as u8 as char).to_ascii_lowercase().to_string()
+        }
+        _ => text,
+    };
+    if text.is_empty() {
+        return None;
+    }
+    let mut event = InternalKeyEvent {
+        event_type: if kind == 6 {
+            KeyEventType::KeyPressed
+        } else {
+            KeyEventType::KeyReleased
+        },
+        ..Default::default()
+    };
+    event.key_event.text = text.into();
+    event.key_event.repeat = repeat;
+    event.key_event.modifiers.shift = modifiers & 0x02000000 != 0;
+    event.key_event.modifiers.control = modifiers & 0x04000000 != 0;
+    event.key_event.modifiers.alt = modifiers & 0x08000000 != 0;
+    event.key_event.modifiers.meta = modifiers & 0x10000000 != 0;
+    Some(event)
+}
 
 struct InputContext {
     window: Weak<Win>,
@@ -29,9 +79,7 @@ impl InputContext {
         let current = self.generation.clone();
         if let Err(error) = self.window.upgrade_in_event_loop(move |window| {
             if current.load(Ordering::Acquire) == generation {
-                window
-                    .window()
-                    .dispatch_event(slint::platform::WindowEvent::internal(event));
+                dispatch::dispatch(window.window(), event);
             }
         }) {
             eprintln!("Maliit: cannot deliver input event: {error}");
@@ -92,41 +140,9 @@ impl InputContext {
         _count: i32,
         request: u8,
     ) {
-        if request == 1 || (kind != 6 && kind != 7) {
-            return;
+        if let Some(event) = translate_key(kind, key, modifiers, text, repeat, request) {
+            self.send(event);
         }
-        let text = match key {
-            0x01000000 => "\u{1b}".to_owned(),
-            0x01000001 => "\t".to_owned(),
-            0x01000003 => "\u{8}".to_owned(),
-            0x01000004 | 0x01000005 => "\n".to_owned(),
-            0x01000007 => "\u{7f}".to_owned(),
-            0x01000010 => "\u{f729}".to_owned(),
-            0x01000011 => "\u{f72b}".to_owned(),
-            0x01000012 => "\u{f702}".to_owned(),
-            0x01000013 => "\u{f700}".to_owned(),
-            0x01000014 => "\u{f703}".to_owned(),
-            0x01000015 => "\u{f701}".to_owned(),
-            _ => text,
-        };
-        if text.is_empty() {
-            return;
-        }
-        let mut event = InternalKeyEvent {
-            event_type: if kind == 6 {
-                KeyEventType::KeyPressed
-            } else {
-                KeyEventType::KeyReleased
-            },
-            ..Default::default()
-        };
-        event.key_event.text = text.into();
-        event.key_event.repeat = repeat;
-        event.key_event.modifiers.shift = modifiers & 0x02000000 != 0;
-        event.key_event.modifiers.control = modifiers & 0x04000000 != 0;
-        event.key_event.modifiers.alt = modifiers & 0x08000000 != 0;
-        event.key_event.modifiers.meta = modifiers & 0x10000000 != 0;
-        self.send(event);
     }
 
     #[zbus(name = "activationLostEvent")]

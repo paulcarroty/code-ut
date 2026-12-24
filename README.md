@@ -14,9 +14,10 @@ xkbcommon development packages, then run `cargo run --locked`.
 This is an experimental standalone port: it uses a Wayland window, an XDG
 desktop portal for folder selection and the system clipboard. These integrations
 and on-screen keyboard support still need testing on Ubuntu Touch 24.04.
-Paste uses Slint's Wayland clipboard; editor copy and cut require Wayland
-data-control support or XWayland. Folder selection requires an XDG portal
-and file chooser.
+Copy, cut and paste use Slint's Wayland clipboard, with a fallback to
+data-control or XWayland for editor copy. Clipboard support on Ubuntu Touch
+still needs device testing. Folder selection requires an XDG portal and file
+chooser.
 The original Cheip share sheet is not available; export saves a copy to
 `~/Downloads`. This build does not provide Click packaging or confinement.
 
@@ -28,16 +29,22 @@ method. Ubuntu Touch devices that do not advertise that protocol can try the
 experimental Maliit D-Bus bridge:
 
 ```sh
-CODE_UT_MALIIT_DBUS=1 WINIT_UNIX_BACKEND=wayland ./code-ut
+systemd-run --user --scope --quiet env CODE_UT_MALIIT_DBUS=1 WINIT_UNIX_BACKEND=wayland ./code-ut
 ```
 
 The bridge follows the focus and widget-state protocol of the
 [Ubuntu Touch GTK Maliit module](https://github.com/TheSittingPenguin96/ut-gtk3-app-template/tree/main/src/gtk-im-maliit),
 adapted for Slint. It requires the session's running Maliit service and must
-not be enabled alongside another input-method bridge. This adaptation has not
-yet been verified on Ubuntu Touch. Predictive input is disabled; the custom
+not be enabled alongside another input-method bridge. The separate scope is
+important when launching from Terminal so Lomiri can identify the focused app.
+Keyboard display and typing have been confirmed on a device; clipboard
+shortcuts still need device verification. Predictive input is disabled; the custom
 editor and terminal do not support surrounding-text replacement or display
 preedit text.
+
+The vendored `smithay-clipboard` 0.7.3 includes a focused-seat and touch-serial
+fix for Wayland clipboard access on touch-only devices. Its MIT license is in
+`vendor/smithay-clipboard/LICENSE`.
 
 For an independent protocol probe, close Code UT and run
 `bash scripts/diagnose-maliit.sh --mode gtk`. Observe whether the keyboard

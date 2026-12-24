@@ -29,6 +29,19 @@ fn with_clipboard<T>(
 }
 
 fn copy(text: &str) -> bool {
+    let slint_copy = i_slint_core::context::with_existing_context(|context| {
+        context
+            .platform()
+            .set_clipboard_text(text, i_slint_core::platform::Clipboard::DefaultClipboard);
+        context
+            .platform()
+            .clipboard_text(i_slint_core::platform::Clipboard::DefaultClipboard)
+            .as_deref()
+            == Some(text)
+    });
+    if matches!(slint_copy, Ok(true)) {
+        return true;
+    }
     match with_clipboard(|clipboard| clipboard.set_text(text)) {
         Ok(()) => true,
         Err(error) => {
@@ -92,26 +105,37 @@ mod tests {
     use super::*;
     use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
     use slint::platform::{Platform, PlatformError, WindowAdapter};
+    use std::cell::RefCell;
     use std::rc::Rc;
 
-    struct ClipboardPlatform;
+    struct ClipboardPlatform(RefCell<String>);
 
     impl Platform for ClipboardPlatform {
         fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
             Ok(MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer))
         }
 
+        fn set_clipboard_text(&self, text: &str, _: i_slint_core::platform::Clipboard) {
+            *self.0.borrow_mut() = text.into();
+        }
+
         fn clipboard_text(&self, clipboard: i_slint_core::platform::Clipboard) -> Option<String> {
             match clipboard {
-                i_slint_core::platform::Clipboard::DefaultClipboard => Some("paste test".into()),
+                i_slint_core::platform::Clipboard::DefaultClipboard => {
+                    Some(self.0.borrow().clone())
+                }
                 _ => None,
             }
         }
     }
 
     #[test]
-    fn paste_reads_slint_clipboard() {
-        let _context = i_slint_core::SlintContext::new(Box::new(ClipboardPlatform));
+    fn copy_and_paste_use_slint_clipboard() {
+        let _context = i_slint_core::SlintContext::new(Box::new(ClipboardPlatform(RefCell::new(
+            "paste test".into(),
+        ))));
         assert_eq!(paste().as_deref(), Some("paste test"));
+        assert!(copy("copy test"));
+        assert_eq!(paste().as_deref(), Some("copy test"));
     }
 }
