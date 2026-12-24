@@ -24,3 +24,9 @@ The Slint theme and Material Symbols icons are adapted from
 [Cheip OS](https://github.com/cheipstudio-cmyk/cheip-os); the icon license is
 in `ui/ICONS-LICENSE.txt`. JetBrains Mono is distributed under the license in
 `fonts/OFL.txt`.
+
+## How to test
+
+```
+$ systemd-run --user --scope --quiet env SLINT_SCALE_FACTOR=2 CODE_UT_MALIIT_DBUS=1 WINIT_UNIX_BACKEND=wayland /tmp/codeut
+```
