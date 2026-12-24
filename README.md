@@ -3,12 +3,12 @@ Fork of [cheip-os code editor](https://github.com/cheipstudio-cmyk/cheip-os/tree
 
 ## Building
 
-The ARM64 GitHub Actions workflow builds and tests on Ubuntu 24.04 and
+The ARM64 GitHub Actions workflow builds on Ubuntu 24.04 and
 uploads `code-ut-ubuntu-24.04-arm64` directly as a workflow artifact. The
 workflow can also be started manually from the Actions tab. This is not an
 Ubuntu Touch Click package.
 
-For a local build, install Rust, pkg-config, fontconfig, Wayland and
+For a local build, install Rust, pkg-config, D-Bus, fontconfig, Wayland and
 xkbcommon development packages, then run `cargo run --locked`.
 
 This is an experimental standalone port: it uses a Wayland window, an XDG
@@ -30,11 +30,13 @@ experimental Maliit D-Bus bridge:
 CODE_UT_MALIIT_DBUS=1 WINIT_UNIX_BACKEND=wayland ./code-ut
 ```
 
-The bridge requires the session's running Maliit service. It has not yet been
-verified on a device and must not be enabled alongside another input-method
-bridge. Predictive input is disabled, including for password fields. The
-custom editor and terminal do not display preedit text or support
-input-method surrounding-text edits.
+The bridge uses the Rust `maliit` crate for ordinary text and the existing
+direct D-Bus client for password fields, because the crate cannot mark a field
+as hidden. It requires the session's running Maliit service and must not be
+enabled alongside another input-method bridge. The crate integration has not
+yet been verified on Ubuntu Touch. Predictive input is disabled. The crate
+does not expose preedit or replacement offsets, so replacement commits may be
+inserted at the cursor rather than replacing the intended text.
 
 The Slint theme and Material Symbols icons are adapted from
 [Cheip OS](https://github.com/cheipstudio-cmyk/cheip-os); the icon license is

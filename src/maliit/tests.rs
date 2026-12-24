@@ -3,6 +3,29 @@ use std::os::unix::net::UnixStream;
 use std::sync::Mutex;
 use zbus::zvariant::OwnedValue;
 
+#[test]
+fn crate_events_are_translated_for_slint() {
+    let text = input_event(InputMethodEvent::Text("é".into())).unwrap();
+    assert_eq!(text.event_type, KeyEventType::CommitComposition);
+    assert_eq!(text.key_event.text.as_str(), "é");
+
+    for (key, expected) in [(Key::Enter, "\n"), (Key::Backspace, "\u{8}")] {
+        for pressed in [true, false] {
+            let event = input_event(InputMethodEvent::Key { key, pressed }).unwrap();
+            assert_eq!(event.key_event.text.as_str(), expected);
+            assert_eq!(
+                event.event_type,
+                if pressed {
+                    KeyEventType::KeyPressed
+                } else {
+                    KeyEventType::KeyReleased
+                }
+            );
+        }
+    }
+    assert!(input_event(InputMethodEvent::ImInitiatedHide).is_none());
+}
+
 struct Server(Arc<Mutex<Vec<String>>>);
 
 #[zbus::interface(name = "com.meego.inputmethod.uiserver1")]
@@ -106,6 +129,7 @@ fn focus_requests_use_maliit_peer_protocol() {
             InputContext {
                 window: Weak::default(),
                 generation: Arc::new(AtomicU64::new(0)),
+                expected_generation: 0,
             },
         )
         .unwrap()

@@ -1,4 +1,6 @@
 use crate::{CodeG, Win};
+use ::maliit::events::{InputMethodEvent, Key};
+use ::maliit::input_method::{InputMethod, WidgetInfo};
 use i_slint_core::input::{InternalKeyEvent, KeyEventType};
 use slint::{ComponentHandle, Weak};
 use std::collections::HashMap;
@@ -17,12 +19,13 @@ const SERVER_IFACE: &str = "com.meego.inputmethod.uiserver1";
 struct InputContext {
     window: Weak<Win>,
     generation: Arc<AtomicU64>,
+    expected_generation: u64,
 }
 
 impl InputContext {
     fn send(&self, event: InternalKeyEvent) {
-        let generation = self.generation.load(Ordering::Acquire);
-        if generation % 2 == 0 {
+        let generation = self.expected_generation;
+        if generation % 2 == 0 || self.generation.load(Ordering::Acquire) != generation {
             return;
         }
         let current = self.generation.clone();
@@ -152,7 +155,11 @@ impl InputContext {
     }
 }
 
-fn connect(window: Weak<Win>, generation: Arc<AtomicU64>) -> zbus::Result<Connection> {
+fn connect(
+    window: Weak<Win>,
+    generation: Arc<AtomicU64>,
+    expected_generation: u64,
+) -> zbus::Result<Connection> {
     eprintln!("Maliit: opening session D-Bus");
     let session = Connection::session()?;
     let proxy = Proxy::new(
@@ -168,7 +175,14 @@ fn connect(window: Weak<Win>, generation: Arc<AtomicU64>) -> zbus::Result<Connec
     eprintln!("Maliit: peer address obtained");
     let connection = Builder::address(address.as_str())?
         .p2p()
-        .serve_at(CLIENT_PATH, InputContext { window, generation })?
+        .serve_at(
+            CLIENT_PATH,
+            InputContext {
+                window,
+                generation,
+                expected_generation,
+            },
+        )?
         .build()?;
     eprintln!("Maliit: peer connection established");
     Ok(connection)
@@ -225,44 +239,128 @@ fn set_focus(connection: &Connection, focused: bool, secret: bool) -> zbus::Resu
     )
 }
 
+fn input_event(event: InputMethodEvent) -> Option<InternalKeyEvent> {
+    let mut result = InternalKeyEvent::default();
+    match event {
+        InputMethodEvent::Text(text) => {
+            result.event_type = KeyEventType::CommitComposition;
+            result.key_event.text = text.into();
+        }
+        InputMethodEvent::Key { key, pressed } => {
+            result.event_type = if pressed {
+                KeyEventType::KeyPressed
+            } else {
+                KeyEventType::KeyReleased
+            };
+            result.key_event.text = match key {
+                Key::Enter => "\n",
+                Key::Backspace => "\u{8}",
+            }
+            .into();
+        }
+        InputMethodEvent::AreaChanged(..)
+        | InputMethodEvent::ImInitiatedHide
+        | InputMethodEvent::ActivationLost => return None,
+    }
+    Some(result)
+}
+
+enum ActiveInput {
+    Ordinary(InputMethod),
+    Secret(Connection),
+}
+
+impl ActiveInput {
+    fn hide(&mut self) -> Result<(), String> {
+        match self {
+            Self::Ordinary(input) => {
+                let update = input.update_widget_information(&WidgetInfo::default(), true);
+                let hide = input.hide();
+                input.clear_event_handlers();
+                update.and(hide).map_err(|error| error.to_string())
+            }
+            Self::Secret(connection) => {
+                set_focus(connection, false, true).map_err(|error| error.to_string())
+            }
+        }
+    }
+}
+
 pub fn install(window: &Win) {
-    let (tx, rx) = mpsc::channel::<(bool, bool)>();
+    let (tx, rx) = mpsc::channel::<(bool, bool, u64)>();
     let generation = Arc::new(AtomicU64::new(0));
     let state = generation.clone();
     window
         .global::<CodeG>()
         .on_input_focus(move |focused, secret| {
             let old = state.load(Ordering::Relaxed);
-            state.store(
-                if focused {
-                    (old + 1) | 1
-                } else {
-                    (old + 2) & !1
-                },
-                Ordering::Release,
-            );
-            if let Err(error) = tx.send((focused, secret)) {
+            let next = if focused {
+                (old + 1) | 1
+            } else {
+                (old + 2) & !1
+            };
+            state.store(next, Ordering::Release);
+            if let Err(error) = tx.send((focused, secret, next)) {
                 eprintln!("Maliit: input focus delivery failed: {error}");
             }
         });
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let mut connection = None;
-        while let Ok((focused, secret)) = rx.recv() {
-            if connection.is_none() && focused {
-                match connect(weak.clone(), generation.clone()) {
-                    Ok(c) => connection = Some(c),
-                    Err(error) => {
-                        eprintln!("Maliit: connection failed: {error}");
-                        continue;
-                    }
+        let mut active: Option<ActiveInput> = None;
+        while let Ok((focused, secret, current)) = rx.recv() {
+            if generation.load(Ordering::Acquire) != current {
+                continue;
+            }
+            if let Some(mut previous) = active.take() {
+                if let Err(error) = previous.hide() {
+                    eprintln!("Maliit: hide failed: {error}");
                 }
             }
-            if let Some(ref c) = connection {
-                if let Err(error) = set_focus(c, focused, secret) {
-                    eprintln!("Maliit: focus update failed: {error}");
-                    connection = None;
+            if !focused {
+                continue;
+            }
+            if secret {
+                match connect(weak.clone(), generation.clone(), current).and_then(|connection| {
+                    set_focus(&connection, true, true)?;
+                    Ok(connection)
+                }) {
+                    Ok(connection) => active = Some(ActiveInput::Secret(connection)),
+                    Err(error) => eprintln!("Maliit: secret field activation failed: {error}"),
                 }
+                continue;
+            }
+            let context = InputContext {
+                window: weak.clone(),
+                generation: generation.clone(),
+                expected_generation: current,
+            };
+            let result = InputMethod::new().and_then(|mut input| {
+                input.add_event_handler(move |event| {
+                    if let Some(event) = input_event(event) {
+                        context.send(event);
+                    }
+                })?;
+                if let Err(error) = input.show_with_info(&WidgetInfo {
+                    focus_state: true,
+                    prediction_enabled: false,
+                    ..WidgetInfo::default()
+                }) {
+                    input.clear_event_handlers();
+                    return Err(error);
+                }
+                Ok(input)
+            });
+            match result {
+                Ok(input) => {
+                    eprintln!("Maliit: crate requested keyboard");
+                    active = Some(ActiveInput::Ordinary(input));
+                }
+                Err(error) => eprintln!("Maliit: crate activation failed: {error}"),
+            }
+        }
+        if let Some(mut input) = active {
+            if let Err(error) = input.hide() {
+                eprintln!("Maliit: hide failed: {error}");
             }
         }
     });
