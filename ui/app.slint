@@ -173,7 +173,7 @@ component Field inherits Rectangle {
 
 // The text itself: line numbers, the colours, the cursor, the selection,
 // the problems. Only the lines near the view are drawn
-component Editor inherits Rectangle {
+export component Editor inherits Rectangle {
     background: Theme.surface;
     property <length> lh: CodeG.font-size * 1.55px;
     property <length> cw: probe.preferred-width / 10;
@@ -227,18 +227,27 @@ component Editor inherits Rectangle {
             opacity: blink.on || !CodeG.typing ? 1 : 0;
         }
         ta := TouchArea {
+            property <length> press-x;
+            property <length> press-y;
             pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) { hold.restart(); }
+                if (e.kind == PointerEventKind.down) {
+                    self.press-x = self.mouse-x; self.press-y = self.mouse-y;
+                    hold.fired = false; hold.running = true;
+                }
                 else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { hold.running = false; }
             }
-            moved => { hold.running = false; }
+            moved => {
+                if (abs(self.mouse-x - self.press-x) > 10px || abs(self.mouse-y - self.press-y) > 10px) {
+                    hold.running = false;
+                }
+            }
             clicked => {
                 if (hold.fired) { hold.fired = false; return; }
                 if (fs.focused) { CodeG.input-focus(true, false); }
                 fs.focus-input();
                 CodeG.tap(floor(self.mouse-y / root.lh), round((self.mouse-x - root.gw) / root.cw), CodeG.has-sel && select-mode.on);
             }
-            double-clicked => { CodeG.hold(floor(self.mouse-y / root.lh), floor((self.mouse-x - root.gw) / root.cw)); }
+            double-clicked => { select-mode.on = true; CodeG.hold(floor(self.mouse-y / root.lh), floor((self.mouse-x - root.gw) / root.cw)); }
         }
         // held: the word is chosen, then taps extend the choice until a tap elsewhere
         hold := Timer {

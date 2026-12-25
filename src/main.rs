@@ -2,6 +2,7 @@ use slint::ComponentHandle;
 
 mod ai;
 mod buffer;
+mod content_clipboard;
 mod lint;
 mod maliit;
 mod syntax;
@@ -29,6 +30,18 @@ fn with_clipboard<T>(
 }
 
 fn copy(text: &str) -> bool {
+    match content_clipboard::copy(text) {
+        Ok(Some(())) => return true,
+        Ok(None) => {}
+        Err(error) => {
+            eprintln!("Content Hub copy failed: {error}");
+            return false;
+        }
+    }
+    copy_platform(text)
+}
+
+fn copy_platform(text: &str) -> bool {
     let slint_copy = i_slint_core::context::with_existing_context(|context| {
         context
             .platform()
@@ -52,6 +65,18 @@ fn copy(text: &str) -> bool {
 }
 
 fn paste() -> Option<String> {
+    match content_clipboard::paste() {
+        Ok(Some(text)) => return Some(text),
+        Ok(None) => {}
+        Err(error) => {
+            eprintln!("Content Hub paste failed: {error}");
+            return None;
+        }
+    }
+    paste_platform()
+}
+
+fn paste_platform() -> Option<String> {
     let text = i_slint_core::context::with_existing_context(|context| {
         context
             .platform()
@@ -134,8 +159,8 @@ mod tests {
         let _context = i_slint_core::SlintContext::new(Box::new(ClipboardPlatform(RefCell::new(
             "paste test".into(),
         ))));
-        assert_eq!(paste().as_deref(), Some("paste test"));
-        assert!(copy("copy test"));
-        assert_eq!(paste().as_deref(), Some("copy test"));
+        assert_eq!(paste_platform().as_deref(), Some("paste test"));
+        assert!(copy_platform("copy test"));
+        assert_eq!(paste_platform().as_deref(), Some("copy test"));
     }
 }

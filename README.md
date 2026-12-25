@@ -14,10 +14,10 @@ xkbcommon development packages, then run `cargo run --locked`.
 This is an experimental standalone port: it uses a Wayland window, an XDG
 desktop portal for folder selection and the system clipboard. These integrations
 and on-screen keyboard support still need testing on Ubuntu Touch 24.04.
-Copy, cut and paste use Slint's Wayland clipboard, with a fallback to
-data-control or XWayland for editor copy. Clipboard support on Ubuntu Touch
-still needs device testing. Folder selection requires an XDG portal and file
-chooser.
+Editor copy, cut and paste use Lomiri Content Hub when its service is running;
+otherwise they use Slint's Wayland clipboard (with data-control or XWayland
+as an editor copy fallback). Content Hub access still needs device testing.
+Folder selection requires an XDG portal and file chooser.
 The original Cheip share sheet is not available; export saves a copy to
 `~/Downloads`. This build does not provide Click packaging or confinement.
 
@@ -41,6 +41,9 @@ Keyboard display and typing have been confirmed on a device; clipboard
 shortcuts still need device verification. Predictive input is disabled; the custom
 editor and terminal do not support surrounding-text replacement or display
 preedit text.
+
+Tap to place the cursor; press and hold a word to select it. Tap another
+position to extend the selection.
 
 The vendored `smithay-clipboard` 0.7.3 includes focused-seat, touch-serial and
 copy synchronization fixes. Its MIT license is in
