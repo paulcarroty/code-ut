@@ -3,6 +3,7 @@
 // and fixes (with the user's own AI key), and a Linux terminal.
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
+import { KeyboardInput } from "keyboard-input.slint";
 import "../fonts/JetBrainsMono-Regular.ttf";
 import "../fonts/JetBrainsMono-Bold.ttf";
 
@@ -88,6 +89,7 @@ export global CodeG {
     in-out property <string> name-text;
 
     callback opened();
+    callback input-focus(bool, bool);
     callback key(string, bool, bool) -> bool;
     callback tap(int, int, bool);
     callback hold(int, int);
@@ -109,10 +111,11 @@ export global CodeG {
     callback ai-apply();
     callback ai-save();
     callback edit(string);
-    callback term-key(string);
+    callback term-key(string, bool);
     callback term-size(int, int);
     callback term-paste();
     callback font(int);
+    callback soft-key(string);
 }
 
 // colours of the code, on the theme's surface
@@ -164,12 +167,13 @@ component Field inherits Rectangle {
         text <=> root.text; input-type: root.secret ? InputType.password : InputType.text;
         color: Theme.on-surface; font-family: root.mono ? "JetBrains Mono" : Theme.body; font-size: 15px;
         accepted => { root.accepted(); }
+        changed has-focus => { CodeG.input-focus(self.has-focus, root.secret); }
     }
 }
 
 // The text itself: line numbers, the colours, the cursor, the selection,
 // the problems. Only the lines near the view are drawn
-component Editor inherits Rectangle {
+export component Editor inherits Rectangle {
     background: Theme.surface;
     property <length> lh: CodeG.font-size * 1.55px;
     property <length> cw: probe.preferred-width / 10;
@@ -223,17 +227,27 @@ component Editor inherits Rectangle {
             opacity: blink.on || !CodeG.typing ? 1 : 0;
         }
         ta := TouchArea {
+            property <length> press-x;
+            property <length> press-y;
             pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) { hold.restart(); }
+                if (e.kind == PointerEventKind.down) {
+                    self.press-x = self.mouse-x; self.press-y = self.mouse-y;
+                    hold.fired = false; hold.running = true;
+                }
                 else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { hold.running = false; }
             }
-            moved => { hold.running = false; }
+            moved => {
+                if (abs(self.mouse-x - self.press-x) > 10px || abs(self.mouse-y - self.press-y) > 10px) {
+                    hold.running = false;
+                }
+            }
             clicked => {
                 if (hold.fired) { hold.fired = false; return; }
-                fs.focus(); CodeG.typing = true;
+                if (fs.focused) { CodeG.input-focus(true, false); }
+                fs.focus-input();
                 CodeG.tap(floor(self.mouse-y / root.lh), round((self.mouse-x - root.gw) / root.cw), CodeG.has-sel && select-mode.on);
             }
-            double-clicked => { CodeG.hold(floor(self.mouse-y / root.lh), floor((self.mouse-x - root.gw) / root.cw)); }
+            double-clicked => { select-mode.on = true; CodeG.hold(floor(self.mouse-y / root.lh), floor((self.mouse-x - root.gw) / root.cw)); }
         }
         // held: the word is chosen, then taps extend the choice until a tap elsewhere
         hold := Timer {
@@ -241,7 +255,7 @@ component Editor inherits Rectangle {
             interval: 450ms; running: false;
             triggered => {
                 self.running = false; self.fired = true; select-mode.on = true;
-                fs.focus(); CodeG.typing = true;
+                fs.focus-input();
                 CodeG.hold(floor(ta.mouse-y / root.lh), floor((ta.mouse-x - root.gw) / root.cw));
             }
         }
@@ -265,14 +279,13 @@ component Editor inherits Rectangle {
     property <bool> hs: CodeG.has-sel;
     changed hs => { if (!self.hs) { select-mode.on = false; } }
     blink := Timer { in-out property <bool> on: true; interval: 530ms; running: CodeG.typing; triggered => { self.on = !self.on; } }
-    fs := FocusScope {
-        width: 0; height: 0;
-        key-pressed(e) => {
+    fs := KeyboardInput {
+        key(text, ctrl, shift) => {
             blink.on = true;
-            if (CodeG.key(e.text, e.modifiers.control, e.modifiers.shift)) { return accept; }
-            return reject;
+            return CodeG.key(text, ctrl, shift);
         }
-        focus-changed-event => { CodeG.typing = self.has-focus; }
+        committed(text) => { blink.on = true; CodeG.key(text, false, false); }
+        changed focused => { CodeG.typing = self.focused; CodeG.input-focus(self.focused, false); }
     }
     if !CodeG.has-doc: VerticalLayout {
         alignment: center; spacing: 12px; padding: 32px;
@@ -293,11 +306,13 @@ component CodeKeys inherits Rectangle {
         viewport-width: kr.preferred-width + 16px;
         kr := HorizontalLayout {
             x: 8px; spacing: 4px; padding-top: 4px; padding-bottom: 4px;
-            for k in ["⇥", "←", "↑", "↓", "→", "{", "}", "(", ")", "[", "]", ";", ":", "=", "\"", "'", "<", ">", "/", "\\", "|", "&", "!", "_", "-", "+", "*", "#", "$", "`", "⤺", "⤻", "//"]: Rectangle {
+            for k in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", " ", "⇥", "←", "↑", "↓", "→", "⌫", "{", "}", "(", ")", "[", "]", ";", ":", "=", "\"", "'", "<", ">", "/", "\\", "|", "&", "!", "_", "-", "+", "*", "#", "$", "`", "⤺", "⤻", "//"]: Rectangle {
                 width: max(36px, kt.preferred-width + 18px); border-radius: 10px;
                 background: ka.pressed ? Theme.container-highest : Theme.container-high;
                 kt := Text { text: k; color: Theme.on-surface; font-family: "JetBrains Mono"; font-size: 16px; }
-                ka := TouchArea { clicked => { CodeG.edit(k); } }
+                ka := TouchArea { clicked => {
+                    if (k == "⇥" || k == "←" || k == "↑" || k == "↓" || k == "→" || k == "⤺" || k == "⤻" || k == "//") { CodeG.edit(k); } else { CodeG.soft-key(k); }
+                } }
             }
         }
     }
@@ -313,7 +328,7 @@ component Terminal inherits Rectangle {
     property <int> rows: max(6, floor((root.height - 52px) / root.lh));
     changed cols => { CodeG.term-size(root.cols, root.rows); }
     changed rows => { CodeG.term-size(root.cols, root.rows); }
-    init => { CodeG.term-size(root.cols, root.rows); if (!CodeG.demo) { tfs.focus(); } }
+    init => { CodeG.term-size(root.cols, root.rows); if (!CodeG.demo) { tfs.focus-input(); } }
     Rectangle {
         x: 6px; y: 4px; width: parent.width - 12px; height: parent.height - 52px; clip: true;
         for r[ri] in CodeG.term: Rectangle {
@@ -328,12 +343,16 @@ component Terminal inherits Rectangle {
             x: CodeG.term-cx * root.cw; y: CodeG.term-cy * root.lh; width: root.cw; height: root.lh;
             background: #e6e6e6a0;
         }
-        TouchArea { clicked => { tfs.focus(); } }
+        TouchArea { clicked => { if (tfs.focused) { CodeG.input-focus(true, false); } tfs.focus-input(); } }
     }
-    tfs := FocusScope {
-        width: 0; height: 0;
-        key-pressed(e) => { CodeG.term-key(e.text); return accept; }
-        focus-changed-event => { CodeG.typing = self.has-focus; }
+    tfs := KeyboardInput {
+        key(text, ctrl, shift) => {
+            if (ctrl && (text == "v" || text == "V")) { CodeG.term-paste(); }
+            else { CodeG.term-key(text, ctrl); }
+            return true;
+        }
+        committed(text) => { CodeG.term-key(text, false); }
+        changed focused => { CodeG.typing = self.focused; CodeG.input-focus(self.focused, false); }
     }
     Rectangle {
         y: parent.height - 48px; height: 48px; background: #1a1d22;
@@ -341,7 +360,7 @@ component Terminal inherits Rectangle {
             viewport-width: tk.preferred-width + 12px;
             tk := HorizontalLayout {
                 x: 6px; spacing: 4px; padding-top: 6px; padding-bottom: 6px;
-                for k in ["Esc", "Tab", "Ctrl", "↑", "↓", "←", "→", "|", "~", "/", "-", "Paste"]: Rectangle {
+                for k in ["Esc", "Tab", "Ctrl", "↑", "↓", "←", "→", "⌫", "|", "~", "/", "-", " ", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "Paste"]: Rectangle {
                     width: max(40px, kl.preferred-width + 18px); border-radius: 10px;
                     background: (k == "Ctrl" && CodeG.term-ctrl) ? Theme.primary : kp.pressed ? #3a3f47 : #262a31;
                     kl := Text { text: k; color: (k == "Ctrl" && CodeG.term-ctrl) ? Theme.on-primary : #e6e6e6; font-family: "JetBrains Mono"; font-size: 13px; }
@@ -349,8 +368,10 @@ component Terminal inherits Rectangle {
                         clicked => {
                             if (k == "Ctrl") { CodeG.term-ctrl = !CodeG.term-ctrl; }
                             else if (k == "Paste") { CodeG.term-paste(); }
-                            else { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k); }
-                            tfs.focus();
+                            else if (k == "⌫" || k == " ") { CodeG.soft-key(k); }
+                            else if (k == "Esc" || k == "Tab" || k == "↑" || k == "↓" || k == "←" || k == "→" || k == "|" || k == "~" || k == "/" || k == "-") { CodeG.term-key(k == "Esc" ? "\u{1b}" : k == "Tab" ? "\u{9}" : k == "↑" ? "\u{F700}" : k == "↓" ? "\u{F701}" : k == "←" ? "\u{F702}" : k == "→" ? "\u{F703}" : k, false); }
+                            else { CodeG.soft-key(k); }
+                            tfs.focus-input();
                         }
                     }
                 }
@@ -415,7 +436,7 @@ export component CodeApp inherits Rectangle {
     property <length> strip-h: CodeG.has-doc && (CodeG.errors + CodeG.warnings) > 0 && CodeG.panel != 3 && CodeG.panel != 2 ? 32px : 0px;
     property <length> body-y: tabs.y + tabs.height;
     property <length> side: root.wide && CodeG.panel > 0 && CodeG.panel != 2 ? min(380px, root.width * 0.42) : 0px;
-    property <length> term-h: CodeG.panel == 2 ? (root.wide ? root.height - root.body-y : (root.height - root.body-y) * 0.55) : 0px;
+    property <length> term-h: CodeG.panel == 2 ? root.height - root.body-y : 0px;
     Editor {
         x: root.side; y: root.body-y; width: root.width - root.side;
         height: root.height - root.body-y - root.keys-h - root.strip-h - (root.wide ? 0px : root.term-h) - (!root.wide && CodeG.panel > 0 && CodeG.panel != 2 ? 0px : 0px);
@@ -577,11 +598,24 @@ export component CodeApp inherits Rectangle {
         background: #00000080;
         TouchArea { clicked => { CodeG.naming = 0; } }
         Rectangle {
-            width: min(parent.width - 40px, 420px); x: (parent.width - self.width) / 2; y: parent.height * 0.25; height: 170px; border-radius: 24px; background: Theme.container-high;
+            width: min(parent.width - 40px, 420px); x: (parent.width - self.width) / 2; y: parent.height * 0.18; height: 230px; border-radius: 24px; background: Theme.container-high;
             TouchArea { }
             Text { x: 20px; y: 18px; text: CodeG.naming == 1 ? @tr("New file") : CodeG.naming == 2 ? @tr("New folder") : CodeG.naming == 3 ? @tr("Rename") : @tr("Save as"); color: Theme.on-surface; font-family: Theme.display; font-size: 20px; }
             Field { x: 16px; y: 56px; width: parent.width - 32px; hint: "main.rs"; mono: true; text <=> CodeG.name-text; accepted => { CodeG.new-name(); } }
-            HorizontalLayout { x: parent.width - self.preferred-width - 16px; y: 116px; height: 40px; spacing: 8px;
+            Flickable {
+                x: 8px; y: 112px; width: parent.width - 16px; height: 56px;
+                viewport-width: name-keys.preferred-width + 16px;
+                name-keys := HorizontalLayout {
+                    x: 8px; spacing: 4px;
+                    for k in ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9","_", "-",".","/","⌫"]: Rectangle {
+                        width: max(36px, nk.preferred-width + 18px); height: 44px; border-radius: 10px;
+                        background: nkp.pressed ? Theme.container-highest : Theme.container;
+                        nk := Text { text: k; color: Theme.on-surface; font-family: "JetBrains Mono"; font-size: 15px; }
+                        nkp := TouchArea { clicked => { CodeG.soft-key(k); } }
+                    }
+                }
+            }
+            HorizontalLayout { x: parent.width - self.preferred-width - 16px; y: 176px; height: 40px; spacing: 8px;
                 Chip { label: @tr("Cancel"); clicked => { CodeG.naming = 0; } }
                 Chip { label: @tr("OK"); solid: true; clicked => { CodeG.new-name(); } }
             }
