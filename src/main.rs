@@ -13,6 +13,10 @@ slint::include_modules!();
 
 type Win = CodeWindow;
 
+fn debug_keyboard_enabled(value: Option<&std::ffi::OsStr>) -> bool {
+    value == Some(std::ffi::OsStr::new("YES"))
+}
+
 thread_local! {
     static CLIPBOARD: std::cell::RefCell<Option<arboard::Clipboard>> = const { std::cell::RefCell::new(None) };
 }
@@ -97,6 +101,11 @@ fn paste_platform() -> Option<String> {
 
 fn main() -> Result<(), slint::PlatformError> {
     let window = Win::new()?;
+    window
+        .global::<CodeG>()
+        .set_debug_kb(debug_keyboard_enabled(
+            std::env::var_os("SLINT_KB_DEBUG").as_deref(),
+        ));
     ui::HOST
         .set(ui::Host {
             tr: str::to_owned,
@@ -132,6 +141,15 @@ mod tests {
     use slint::platform::{Platform, PlatformError, WindowAdapter};
     use std::cell::RefCell;
     use std::rc::Rc;
+
+    #[test]
+    fn debug_keyboard_requires_exact_yes() {
+        use std::ffi::OsStr;
+        assert!(debug_keyboard_enabled(Some(OsStr::new("YES"))));
+        for value in [None, Some(""), Some("yes"), Some("NO"), Some("1")] {
+            assert!(!debug_keyboard_enabled(value.map(OsStr::new)));
+        }
+    }
 
     struct ClipboardPlatform(RefCell<String>);
 

@@ -50,6 +50,7 @@ export global CodeG {
     in property <int> reveal-line;
     // the editor is the focused field: the keyboard stays up
     in-out property <bool> typing;
+    in property <bool> debug-kb;
     in property <bool> demo;
     // panels: 0 none, 1 files, 2 terminal, 3 problems, 4 assistant, 5 search, 6 settings
     in-out property <int> panel;
@@ -321,16 +322,17 @@ component CodeKeys inherits Rectangle {
 // The Linux terminal: the shell's screen, cell by cell, and its own keys
 component Terminal inherits Rectangle {
     background: #101215;
+    property <length> keys-height: CodeG.debug-kb ? 48px : 0px;
     property <length> cw: tprobe.preferred-width / 10;
     property <length> lh: 17px;
     tprobe := Text { visible: false; text: "0000000000"; font-family: "JetBrains Mono"; font-size: 12px; }
     property <int> cols: max(20, floor((root.width - 12px) / max(1px, root.cw)));
-    property <int> rows: max(6, floor((root.height - 52px) / root.lh));
+    property <int> rows: max(6, floor((root.height - root.keys-height - 4px) / root.lh));
     changed cols => { CodeG.term-size(root.cols, root.rows); }
     changed rows => { CodeG.term-size(root.cols, root.rows); }
     init => { CodeG.term-size(root.cols, root.rows); if (!CodeG.demo) { tfs.focus-input(); } }
     Rectangle {
-        x: 6px; y: 4px; width: parent.width - 12px; height: parent.height - 52px; clip: true;
+        x: 6px; y: 4px; width: parent.width - 12px; height: parent.height - root.keys-height - 4px; clip: true;
         for r[ri] in CodeG.term: Rectangle {
             y: ri * root.lh; height: root.lh;
             for s in r.spans: Rectangle {
@@ -354,7 +356,7 @@ component Terminal inherits Rectangle {
         committed(text) => { CodeG.term-key(text, false); }
         changed focused => { CodeG.typing = self.focused; CodeG.input-focus(self.focused, false); }
     }
-    Rectangle {
+    if CodeG.debug-kb: Rectangle {
         y: parent.height - 48px; height: 48px; background: #1a1d22;
         Flickable {
             viewport-width: tk.preferred-width + 12px;
@@ -432,7 +434,7 @@ export component CodeApp inherits Rectangle {
             }
         }
     }
-    property <length> keys-h: CodeG.has-doc && CodeG.panel != 2 ? 44px : 0px;
+    property <length> keys-h: CodeG.debug-kb && CodeG.has-doc && CodeG.panel != 2 ? 44px : 0px;
     property <length> strip-h: CodeG.has-doc && (CodeG.errors + CodeG.warnings) > 0 && CodeG.panel != 3 && CodeG.panel != 2 ? 32px : 0px;
     property <length> body-y: tabs.y + tabs.height;
     property <length> side: root.wide && CodeG.panel > 0 && CodeG.panel != 2 ? min(380px, root.width * 0.42) : 0px;
@@ -598,11 +600,11 @@ export component CodeApp inherits Rectangle {
         background: #00000080;
         TouchArea { clicked => { CodeG.naming = 0; } }
         Rectangle {
-            width: min(parent.width - 40px, 420px); x: (parent.width - self.width) / 2; y: parent.height * 0.18; height: 230px; border-radius: 24px; background: Theme.container-high;
+            width: min(parent.width - 40px, 420px); x: (parent.width - self.width) / 2; y: parent.height * 0.18; height: CodeG.debug-kb ? 230px : 166px; border-radius: 24px; background: Theme.container-high;
             TouchArea { }
             Text { x: 20px; y: 18px; text: CodeG.naming == 1 ? @tr("New file") : CodeG.naming == 2 ? @tr("New folder") : CodeG.naming == 3 ? @tr("Rename") : @tr("Save as"); color: Theme.on-surface; font-family: Theme.display; font-size: 20px; }
             Field { x: 16px; y: 56px; width: parent.width - 32px; hint: "main.rs"; mono: true; text <=> CodeG.name-text; accepted => { CodeG.new-name(); } }
-            Flickable {
+            if CodeG.debug-kb: Flickable {
                 x: 8px; y: 112px; width: parent.width - 16px; height: 56px;
                 viewport-width: name-keys.preferred-width + 16px;
                 name-keys := HorizontalLayout {
@@ -615,7 +617,7 @@ export component CodeApp inherits Rectangle {
                     }
                 }
             }
-            HorizontalLayout { x: parent.width - self.preferred-width - 16px; y: 176px; height: 40px; spacing: 8px;
+            HorizontalLayout { x: parent.width - self.preferred-width - 16px; y: CodeG.debug-kb ? 176px : 112px; height: 40px; spacing: 8px;
                 Chip { label: @tr("Cancel"); clicked => { CodeG.naming = 0; } }
                 Chip { label: @tr("OK"); solid: true; clicked => { CodeG.new-name(); } }
             }

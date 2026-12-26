@@ -45,6 +45,10 @@ preedit text.
 Tap to place the cursor; press and hold a word to select it. Tap another
 position to extend the selection.
 
+The built-in debug keyboard is disabled by default. To enable its editor,
+terminal and filename key strips, add `SLINT_KB_DEBUG=YES` to the launch
+environment. This does not control Maliit.
+
 The vendored `smithay-clipboard` 0.7.3 includes focused-seat, touch-serial and
 copy synchronization fixes. Its MIT license is in
 `vendor/smithay-clipboard/LICENSE`.
