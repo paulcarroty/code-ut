@@ -15,6 +15,21 @@ const CLIENT_PATH: &str = "/com/meego/inputmethod/inputcontext";
 const SERVER_PATH: &str = "/com/meego/inputmethod/uiserver1";
 const SERVER_IFACE: &str = "com.meego.inputmethod.uiserver1";
 
+pub fn debug_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        std::env::var_os("SLINT_KB_DEBUG").as_deref() == Some(std::ffi::OsStr::new("YES"))
+    })
+}
+
+macro_rules! debug {
+    ($($arg:tt)*) => {
+        if debug_enabled() {
+            eprintln!($($arg)*);
+        }
+    };
+}
+
 fn translate_key(
     kind: i32,
     key: i32,
@@ -147,15 +162,15 @@ impl InputContext {
 
     #[zbus(name = "activationLostEvent")]
     fn activation_lost_event(&self) {
-        eprintln!("Maliit: server reported activation lost");
+        debug!("Maliit: server reported activation lost");
     }
     #[zbus(name = "imInitiatedHide")]
     fn im_initiated_hide(&self) {
-        eprintln!("Maliit: server requested keyboard hide");
+        debug!("Maliit: server requested keyboard hide");
     }
     #[zbus(name = "updateInputMethodArea")]
     fn update_input_method_area(&self, _x: i32, _y: i32, w: i32, h: i32) {
-        eprintln!("Maliit: input method area {w}x{h}");
+        debug!("Maliit: input method area {w}x{h}");
     }
     #[zbus(name = "setLanguage")]
     fn set_language(&self, _language: String) {}
@@ -182,7 +197,7 @@ fn connect(
     generation: Arc<AtomicU64>,
     active_generation: Arc<AtomicU64>,
 ) -> zbus::Result<Connection> {
-    eprintln!("Maliit: opening session D-Bus");
+    debug!("Maliit: opening session D-Bus");
     let session = Connection::session()?;
     let proxy = Proxy::new(
         &session,
@@ -194,7 +209,7 @@ fn connect(
         eprintln!("Maliit: could not read org.maliit.Server.Address.address: {error}");
         error
     })?;
-    eprintln!("Maliit: peer address obtained");
+    debug!("Maliit: peer address obtained");
     let connection = Builder::address(address.as_str())?
         .p2p()
         .serve_at(
@@ -206,7 +221,7 @@ fn connect(
             },
         )?
         .build()?;
-    eprintln!("Maliit: peer connection established");
+    debug!("Maliit: peer connection established");
     Ok(connection)
 }
 
@@ -221,13 +236,13 @@ fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(
             eprintln!("Maliit: {method} failed: {error}");
             error
         })?;
-    eprintln!("Maliit: {method} succeeded");
+    debug!("Maliit: {method} succeeded");
     Ok(())
 }
 
 fn set_focus(connection: &Connection, focused: bool, secret: bool) -> zbus::Result<()> {
     if focused {
-        eprintln!("Maliit: requesting keyboard");
+        debug!("Maliit: requesting keyboard");
         call(connection, "activateContext", &())?;
     }
     // Widget state and call order follow Ubuntu Touch's GTK Maliit module:
@@ -279,7 +294,7 @@ pub fn install(window: &Win) {
             if generation.load(Ordering::Acquire) != current {
                 continue;
             }
-            eprintln!("Maliit: focus {focused}");
+            debug!("Maliit: focus {focused}");
             active_generation.store(current, Ordering::Release);
             if connection.is_none() && focused {
                 match connect(weak.clone(), generation.clone(), active_generation.clone()) {

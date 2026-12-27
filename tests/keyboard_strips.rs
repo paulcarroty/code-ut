@@ -1,7 +1,7 @@
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Platform, PlatformError, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 slint::slint! {
@@ -46,7 +46,7 @@ fn render(adapter: &MinimalSoftwareWindow) {
 }
 
 #[test]
-fn debug_strips_are_optional_and_terminal_reclaims_space() {
+fn keyboard_strips_remain_available() {
     let adapter = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
     adapter.set_size(slint::PhysicalSize::new(300, 500));
     slint::platform::set_platform(Box::new(TestPlatform(adapter.clone()))).unwrap();
@@ -57,9 +57,6 @@ fn debug_strips_are_optional_and_terminal_reclaims_space() {
     let keys = Rc::new(RefCell::new(Vec::new()));
     let seen = keys.clone();
     g.on_soft_key(move |key| seen.borrow_mut().push(key.to_string()));
-    let rows = Rc::new(Cell::new(0));
-    let seen_rows = rows.clone();
-    g.on_term_size(move |_, height| seen_rows.set(height));
     let terminal_keys = Rc::new(RefCell::new(Vec::new()));
     let seen_terminal = terminal_keys.clone();
     g.on_term_key(move |key, _| seen_terminal.borrow_mut().push(key.to_string()));
@@ -67,31 +64,19 @@ fn debug_strips_are_optional_and_terminal_reclaims_space() {
     render(&adapter);
 
     click(&ui, 25., 478.);
-    assert!(keys.borrow().is_empty());
-    g.set_debug_kb(true);
-    click(&ui, 25., 478.);
     assert_eq!(&*keys.borrow(), &["a"]);
 
     g.set_panel(2);
     render(&adapter);
-    let with_strip = rows.get();
     click(&ui, 25., 478.);
     assert_eq!(&*terminal_keys.borrow(), &["\u{1b}"]);
-    g.set_debug_kb(false);
-    render(&adapter);
-    assert!(
-        rows.get() > with_strip,
-        "without strip: {}, with strip: {with_strip}",
-        rows.get()
-    );
-    click(&ui, 25., 478.);
-    assert_eq!(terminal_keys.borrow().len(), 1);
+    click(&ui, 110., 478.);
+    assert!(g.get_term_ctrl());
+    click(&ui, 155., 478.);
+    assert_eq!(terminal_keys.borrow().last().unwrap(), "\u{f700}");
 
     g.set_panel(0);
     g.set_naming(1);
-    click(&ui, 38., 222.);
-    assert_eq!(keys.borrow().len(), 1);
-    g.set_debug_kb(true);
     click(&ui, 38., 222.);
     assert_eq!(keys.borrow().len(), 2);
 }

@@ -6,6 +6,36 @@ use zbus::zvariant::OwnedValue;
 struct Server(Arc<Mutex<Vec<String>>>);
 
 #[test]
+fn routine_logs_require_explicit_debug_setting() {
+    for (setting, expected) in [
+        (None, false),
+        (Some("NO"), false),
+        (Some("yes"), false),
+        (Some("YES"), true),
+    ] {
+        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+        command.args([
+            "--exact",
+            "maliit::tests::focus_requests_use_maliit_peer_protocol",
+            "--nocapture",
+        ]);
+        if let Some(value) = setting {
+            command.env("SLINT_KB_DEBUG", value);
+        } else {
+            command.env_remove("SLINT_KB_DEBUG");
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(
+            stderr.contains("Maliit: activateContext succeeded"),
+            expected
+        );
+        assert_eq!(stderr.contains("Maliit: requesting keyboard"), expected);
+    }
+}
+
+#[test]
 fn modified_empty_text_keys_keep_shortcuts_and_event_kind() {
     for (key, expected) in [(0x41, "a"), (0x43, "c"), (0x56, "v"), (0x58, "x")] {
         for kind in [6, 7] {
