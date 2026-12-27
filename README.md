@@ -48,9 +48,7 @@ position to extend the selection.
 Routine Maliit diagnostic logs are disabled by default. To enable them, add
 `SLINT_KB_DEBUG=YES` to the launch environment. Errors remain visible.
 
-The vendored `smithay-clipboard` 0.7.3 includes focused-seat, touch-serial and
-copy synchronization fixes. Its MIT license is in
-`vendor/smithay-clipboard/LICENSE`.
+Slint uses the upstream `smithay-clipboard` for its Wayland clipboard.
 
 For an independent protocol probe, close Code UT and run
 `bash scripts/diagnose-maliit.sh --mode gtk`. Observe whether the keyboard
