@@ -1,6 +1,8 @@
 use i_slint_core::input::{InternalKeyEvent, KeyEventType};
 use slint::platform::{Key, WindowEvent};
 
+// Composition events go straight to Slint. For keys, synthesize modifier
+// transitions around each event so Slint sees shortcuts as well as text.
 pub fn dispatch(window: &slint::Window, event: InternalKeyEvent) {
     if !matches!(
         event.event_type,

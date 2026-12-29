@@ -113,6 +113,8 @@ fn main() -> Result<(), slint::PlatformError> {
         })
         .unwrap_or_else(|_| panic!("editor host was already initialized"));
     ui::wire(&window);
+    // Opt in only when the native Wayland input-method path is unavailable;
+    // running two input bridges can deliver the same input twice.
     if std::env::var_os("CODE_UT_MALIIT_DBUS").is_some() {
         if maliit::debug_enabled() {
             eprintln!("Maliit: experimental input bridge enabled");

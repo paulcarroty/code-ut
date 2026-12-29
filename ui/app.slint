@@ -89,6 +89,7 @@ export global CodeG {
     in-out property <string> name-text;
 
     callback opened();
+    // Maliit bridge: focused, then whether the field contains secret text.
     callback input-focus(bool, bool);
     callback key(string, bool, bool) -> bool;
     callback tap(int, int, bool);

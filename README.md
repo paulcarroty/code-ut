@@ -56,6 +56,9 @@ appears; successful D-Bus calls do not prove it is visible. The `code` mode
 uses the app's current widget properties. The probe needs system Python GIO
 bindings and does not print typed or clipboard text.
 
+For the D-Bus schema, message flow, and guidance for adapting the bridge to
+other Rust GUI frameworks, see [Maliit integration](MALIIT.md).
+
 The Slint theme and Material Symbols icons are adapted from
 [Cheip OS](https://github.com/cheipstudio-cmyk/cheip-os); the icon license is
 in `ui/ICONS-LICENSE.txt`. JetBrains Mono is distributed under the license in

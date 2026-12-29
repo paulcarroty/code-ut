@@ -1,3 +1,5 @@
+// Focusable input-method target for the custom editor and terminal. Key
+// events go to their handlers; committed composition text arrives via edited.
 export component KeyboardInput inherits Rectangle {
     callback key(string, bool, bool) -> bool;
     callback committed(string);

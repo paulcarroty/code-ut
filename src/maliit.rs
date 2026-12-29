@@ -1,3 +1,8 @@
+//! Ubuntu Touch Maliit peer-D-Bus bridge. See `MALIIT.md` for the wire
+//! schema, lifecycle, limitations, and framework-independent porting notes.
+//! The D-Bus worker never touches Slint widgets directly: it queues input on
+//! the UI event loop and rejects events from superseded focus generations.
+
 use crate::{CodeG, Win};
 use i_slint_core::input::{InternalKeyEvent, KeyEventType};
 use slint::{ComponentHandle, Weak};
@@ -38,6 +43,8 @@ fn translate_key(
     repeat: bool,
     request: u8,
 ) -> Option<InternalKeyEvent> {
+    // Maliit forwards Qt event types (6 press, 7 release) and Qt key codes.
+    // Request 1 is not delivered as a key event by this bridge.
     if request == 1 || (kind != 6 && kind != 7) {
         return None;
     }
@@ -81,6 +88,8 @@ fn translate_key(
 
 struct InputContext {
     window: Weak<Win>,
+    // Odd generations represent focus; even generations represent blur.
+    // active_generation is the focus request the D-Bus worker is processing.
     generation: Arc<AtomicU64>,
     active_generation: Arc<AtomicU64>,
 }
@@ -91,6 +100,7 @@ impl InputContext {
         if generation % 2 == 0 || self.generation.load(Ordering::Acquire) != generation {
             return;
         }
+        // Check again on the UI thread: focus may change while this is queued.
         let current = self.generation.clone();
         if let Err(error) = self.window.upgrade_in_event_loop(move |window| {
             if current.load(Ordering::Acquire) == generation {
@@ -104,6 +114,8 @@ impl InputContext {
 
 #[zbus::interface(name = "com.meego.inputmethod.inputcontext1")]
 impl InputContext {
+    // Replacement of text around the cursor requires editor state which this
+    // bridge does not expose. Dropping it is safer than inserting at the cursor.
     #[zbus(name = "commitString")]
     fn commit_string(
         &self,
@@ -137,6 +149,7 @@ impl InputContext {
             eprintln!("Maliit: preedit surrounding-text replacement is not supported");
             return;
         }
+        // Formats and cursor position are not applied by this adapter.
         self.send(InternalKeyEvent {
             event_type: KeyEventType::UpdateComposition,
             preedit_text: text.into(),
@@ -172,6 +185,7 @@ impl InputContext {
     fn update_input_method_area(&self, _x: i32, _y: i32, w: i32, h: i32) {
         debug!("Maliit: input method area {w}x{h}");
     }
+    // Compatibility callbacks: accepted, but not applied to the UI.
     #[zbus(name = "setLanguage")]
     fn set_language(&self, _language: String) {}
     #[zbus(name = "setGlobalCorrectionEnabled")]
@@ -184,6 +198,7 @@ impl InputContext {
     fn set_selection(&self, _start: i32, _length: i32) {}
     #[zbus(name = "preeditRectangle")]
     fn preedit_rectangle(&self) -> (bool, i32, i32, i32, i32) {
+        // No rectangle or selection is available to the input method.
         (false, 0, 0, 0, 0)
     }
     #[zbus(name = "selection")]
@@ -197,6 +212,8 @@ fn connect(
     generation: Arc<AtomicU64>,
     active_generation: Arc<AtomicU64>,
 ) -> zbus::Result<Connection> {
+    // The session bus only provides an address. Subsequent calls and the
+    // exported input context live on a separate peer connection.
     debug!("Maliit: opening session D-Bus");
     let session = Connection::session()?;
     let proxy = Proxy::new(
@@ -287,6 +304,8 @@ pub fn install(window: &Win) {
             }
         });
     let weak = window.as_weak();
+    // Blocking D-Bus calls must not block Slint's event loop. Skip queued focus
+    // updates superseded before the worker gets to them.
     std::thread::spawn(move || {
         let active_generation = Arc::new(AtomicU64::new(0));
         let mut connection: Option<Connection> = None;

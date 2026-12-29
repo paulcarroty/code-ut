@@ -71,6 +71,8 @@ server_path = "/com/meego/inputmethod/uiserver1"
 server_iface = "com.meego.inputmethod.uiserver1"
 context_path = "/com/meego/inputmethod/inputcontext"
 context_iface = "com.meego.inputmethod.inputcontext1"
+# Probe-only introspection schema: it includes two callbacks not implemented
+# by the Rust bridge. It reports calls but does not deliver input to a widget.
 iface_xml = """
 <node><interface name="com.meego.inputmethod.inputcontext1">
   <method name="activationLostEvent"/>
@@ -121,6 +123,7 @@ def on_context_call(connection, sender, path, interface, method, parameters, inv
 
 
 def widget_state(focused):
+    # Compare GTK-style prediction settings with the Rust bridge's settings.
     prediction = mode == "gtk"
     return GLib.Variant("(a{sv}b)", ({
         "focusState": GLib.Variant("b", focused),
@@ -191,6 +194,7 @@ if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
     report("DBUS_SESSION_BUS_ADDRESS is not set; a session bus may be unavailable.")
 
 try:
+    # Discover on the session bus, then export the context on the peer bus.
     session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     report("OK   session D-Bus")
     reply = session.call_sync(

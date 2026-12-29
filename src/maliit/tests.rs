@@ -115,6 +115,8 @@ impl Server {
 
 #[test]
 fn focus_requests_use_maliit_peer_protocol() {
+    // A socket pair exercises the peer wire contract without a running Maliit
+    // service; the weak window means callbacks are not tested as UI input here.
     let events = Arc::new(Mutex::new(Vec::new()));
     let server_events = events.clone();
     let (server_socket, client_socket) = UnixStream::pair().unwrap();
