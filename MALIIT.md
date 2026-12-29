@@ -7,6 +7,43 @@ it is not a general implementation of every Maliit feature. Do not enable it
 alongside another input-method bridge. See the README for launch and diagnostic
 instructions.
 
+## Wayland protocol availability
+
+Wayland support is not all-or-nothing. The compositor must advertise the
+particular global an application or keyboard uses, and support varies with the
+Ubuntu Touch image, compositor version and session. In particular, do not
+assume that behavior of current upstream Mir applies to Lomiri's Mir.
+
+| Interface | Role and relevance |
+| --- | --- |
+| `wl_seat` / `wl_keyboard` | Core physical keyboard input to the focused surface. Their availability does **not** imply that an on-screen keyboard can compose text into an app. |
+| `zwp_text_input_manager_v3` (`text-input-unstable-v3`) | Client-side input-method focus, preedit and committed text. This is the native Wayland path relevant to Slint/winit. The Ubuntu Touch setup described by the [GTK Maliit module](https://github.com/TheSittingPenguin96/gtk-im-maliit) advertises no text-input protocol, so this path cannot raise or receive text from Maliit there. Other text-input versions are distinct interfaces, not interchangeable with v3. |
+| `zwp_input_method_manager_v2` and `zwp_virtual_keyboard_manager_v1` | Compositor-facing input-method and virtual-keyboard extensions used by some other on-screen keyboards; see [Mir's OSK discussion](https://github.com/canonical/mir/issues/2063). They are not the client-side text-input protocol and are not required by this direct Maliit D-Bus bridge. Check the actual compositor before assuming either is available. |
+| `wl_data_device_manager` / `wl_data_device` | Core clipboard selection and drag-and-drop. Do not equate missing text-input with a missing clipboard: the [Ubuntu Touch Mir source branch](https://github.com/ubports/mir/tree/577efb368c547a7f3fb56d71b7845c8b835d997f/src/server/frontend_wayland) includes a data-device implementation. Clipboard access still depends on focus, selection offers, input serials and integration with the desktop's clipboard. |
+| `zwlr_data_control_manager_v1` / `ext_data_control_manager_v1` | Optional data-control extensions supported by the app's `arboard` Wayland fallback. Neither is a core Wayland interface or implemented in the linked older Ubuntu Touch Mir frontend. Check their availability on the actual image; if Wayland data-control initialization fails, arboard tries X11/XWayland instead. |
+| `zwp_primary_selection_device_manager_v1` | Optional primary selection (typically select-to-copy/middle-click), separate from the normal clipboard. It is not implemented in the linked older Mir frontend; its presence on other images should be checked independently. It is not needed for this app's normal copy/paste path. |
+
+The bridge bypasses the missing text-input path by talking directly to Maliit
+over peer D-Bus; a key press, committed text, and a clipboard transfer remain
+separate operations. For editor copy and paste, `src/main.rs` first uses
+Lomiri Content Hub's D-Bus pasteboard (`src/content_clipboard.rs`). If the
+service is absent, it falls back to Slint's Wayland clipboard
+(`smithay-clipboard`, using the core data-device path); copy may then try
+arboard's data-control or X11 backend. Paste does not use arboard. A Content
+Hub error is reported rather than silently falling back. This is a practical
+integration choice, not proof that core Wayland clipboard is universally
+unavailable. On-device clipboard interoperability still needs verification.
+Maliit shortcut events such as Ctrl+V must also be routed by the GUI to the
+appropriate paste handler; showing the keyboard alone does not provide paste.
+
+On the device, run `wayland-info` in the same graphical session (install the
+distribution's `wayland-utils` package if available) and look for the manager
+and seat `interface` names above. An absent global means that protocol cannot
+be bound in that session; an advertised global alone does not prove end-to-end
+keyboard or clipboard operation. Check both versions and actual copy/paste
+between apps, and use non-sensitive test data. The older source branch linked
+above is evidence for that branch, not a guarantee about every Lomiri release.
+
 ## Architecture and lifecycle
 
 ```mermaid

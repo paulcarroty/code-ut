@@ -42,6 +42,13 @@ shortcuts still need device verification. Predictive input is disabled; the cust
 editor and terminal do not support surrounding-text replacement or display
 preedit text.
 
+Some Ubuntu Touch/Lomiri setups do not advertise the text-input extension
+needed by Slint for the on-screen keyboard. Clipboard
+transfer is a separate issue: ordinary Wayland clipboard access depends on
+focus and compositor integration, and the optional data-control extension is
+not universally available. See [Wayland protocol availability](MALIIT.md#wayland-protocol-availability)
+for the interfaces, limitations, and ways to inspect a device.
+
 Tap to place the cursor; press and hold a word to select it. Tap another
 position to extend the selection.
 
